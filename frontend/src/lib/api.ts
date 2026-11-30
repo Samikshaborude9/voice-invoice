@@ -1,6 +1,6 @@
 import type { Batch, Invoice, InvoiceSummary, Lang, Outstanding, Party, Product, RateType, TaxType, VoiceReply } from './types'
 
-const BASE = (import.meta.env.VITE_API_URL ?? 'http://backend-sigma-sable-68.vercel.app').replace(/\/$/, '')
+const BASE = (import.meta.env.VITE_API_URL ?? 'https://backend-sigma-sable-68.vercel.app').replace(/\/$/, '')
 const KEY = import.meta.env.VITE_API_KEY ?? ''
 
 export class ApiError extends Error {
