@@ -1,0 +1,98 @@
+"""LLM fallback: turns a complex / messy sentence into the same structured JSON actions the rules produce."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+
+from app.core.config import settings
+from app.intelligence.actions import Action, validate_actions
+from app.intelligence.llm.base import LLMProvider
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """You are the command parser of a voice billing assistant for Indian shops.
+The owner speaks Hindi, Marathi, English or a mix (text may be Devanagari or romanized, often with
+speech-recognition mistakes). Convert ONE utterance into JSON actions for the billing app.
+
+Return ONLY a JSON object: {"actions": [ ... ]}  (an empty list if you are not sure — never guess).
+
+Allowed actions (use exactly these "type" values and field names):
+- {"type":"set_bill_type","bill_type":"SALES"|"PURCHASE"}          sales bill / bikri => SALES; kharida / kharedi / purchase => PURCHASE
+- {"type":"set_party","name":"<spoken name>","role":"customer"|"supplier"}
+- {"type":"add_item","product":"<spoken product name>","quantity":<number>,"rate":<number|null>,"gst":<number|null>,"discount":<number|null>,"size_hint":"5kg"|null}
+- {"type":"update_item","product":"<name>"|null,"line":"current"|"last"|null,"quantity":..,"rate":..,"gst":..,"discount":..,"discount_amount":..}
+- {"type":"remove_item","product":"<name>"|null,"line":"last"|null}
+- {"type":"clear_discount","product":"<name>"|null}
+- {"type":"set_freight","amount":<number>}          freight / bhada / vahatuk / hamali charges (0 removes it)
+- {"type":"undo"}   {"type":"save"}   {"type":"yes"}   {"type":"no"}   {"type":"select_option","index":<1-based>}   {"type":"cancel_bill"}
+
+Rules:
+- Several instructions in one sentence => several actions, in spoken order.
+- Numbers must be digits: don=2, teen=3, pachchis=25, pachaas=50, don she=200, dedh=1.5, adheecha/dhai=2.5, daha takke=10 percent.
+- "product" and "name" are what the user said; prefer the closest catalog name from the lists below, written in English.
+- "gst" and "discount" are percentages. "rate" is rupees per unit.
+- If the user only gives rate/gst/discount/quantity with no product, use update_item with product null and line "current".
+- Never invent products, quantities or prices that were not spoken."""
+
+
+def build_user_prompt(raw: str, normalized: str, bill: dict, products: list[str], parties: list[str]) -> str:
+    return json.dumps(
+        {
+            "utterance": raw,
+            "normalized_hint": normalized,
+            "current_bill": bill,
+            "catalog_products": products,
+            "catalog_parties": parties,
+        },
+        ensure_ascii=False,
+    )
+
+
+def _extract_json(text: str) -> dict | None:
+    text = (text or "").strip()
+    if not text:
+        return None
+    fenced = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(fenced.group(0) if fenced else text)
+    except json.JSONDecodeError:
+        return None
+
+
+def create_provider() -> LLMProvider | None:
+    if not settings.azure_openai_configured:
+        return None
+    from app.intelligence.llm.azure_openai import AzureOpenAIProvider
+
+    return AzureOpenAIProvider(
+        api_key=settings.azure_openai_api_key,
+        azure_endpoint=settings.azure_openai_endpoint,
+        deployment=settings.azure_openai_deployment,
+        api_version=settings.azure_openai_api_version,
+        timeout=settings.azure_openai_timeout_seconds,
+    )
+
+
+def parse_with_llm(
+    provider: LLMProvider | None,
+    raw: str,
+    normalized: str,
+    bill: dict,
+    products: list[str],
+    parties: list[str],
+) -> list[Action]:
+    """Blocking helper (the API runs in a worker thread). Returns [] on any failure."""
+    if provider is None:
+        return []
+    try:
+        content = asyncio.run(provider.complete_json(SYSTEM_PROMPT, build_user_prompt(raw, normalized, bill, products, parties)))
+        payload = _extract_json(content)
+        if not payload or not isinstance(payload.get("actions"), list):
+            return []
+        return validate_actions(payload["actions"])
+    except Exception:  # network, timeout, invalid schema: fall back to rules
+        logger.exception("LLM parse failed")
+        return []

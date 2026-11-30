@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"c:/Users/Samiksha.Borude/Downloads/bill-invoice\" && ls -la && echo ---- && find .agents .claude -maxdepth 3 | head -50 && echo ---- REF && cd \"C:/Users/Samiksha.Borude/OneDrive - Soulsoft Infotech Private Limited/Desktop/voice-invoice\" && ls -la && find . -path ./node_modules -prune -o -type f -print | grep -v -E \"node_modules|\\\\.git/|dist/\" | head -100)",
+      "Read(//c/Users/Samiksha.Borude/OneDrive - Soulsoft Infotech Private Limited/Desktop/voice-invoice/**)",
+      "Bash(wc -l latest_voice_invoice/backend/app/*/*.py latest_voice_invoice/backend/app/*.py)",
+      "Bash(wc -l .agents/skills/*/SKILL.md)",
+      "Bash(grep -v \"typing\\\\|__future__\\\\|^.*import re$\")",
+      "Bash(npm --version)",
+      "Bash(python -)",
+      "Bash(PYTHONIOENCODING=utf-8 PYTHONUTF8=1 ./venv/Scripts/python /tmp/t2.py)",
+      "Bash(PYTHONIOENCODING=utf-8 PYTHONUTF8=1 ./venv/Scripts/python /tmp/t3.py)",
+      "Bash(PYTHONIOENCODING=utf-8 PYTHONUTF8=1 ./venv/Scripts/python -m pytest tests -q)",
+      "Bash(PYTHONIOENCODING=utf-8 PYTHONUTF8=1 ./venv/Scripts/python /tmp/t4.py)",
+      "Bash(npm create *)",
+      "Bash(npm install *)",
+      "Bash(npx oxlint *)",
+      "Bash(npm run *)",
+      "Bash(PYTHONIOENCODING=utf-8 ./venv/Scripts/python -m pytest tests -q)",
+      "Bash(wc -l frontend/src/*.tsx frontend/src/components/*.tsx frontend/src/hooks/* frontend/src/lib/*)",
+      "Bash(docker --version)",
+      "Bash(docker compose *)",
+      "Bash(docker info *)",
+      "Bash(python -c \"import reportlab; print\\(reportlab.Version\\)\")",
+      "Bash(python \"C:/Users/SAMIKS~1.BOR/AppData/Local/Temp/claude/f8b03f3a5e13a4b8/058bfba5-2bc5-4c86-859c-8b6190f86cb3/scratchpad/deck.py\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" localhost:3999/)"
+    ]
+  }
+}

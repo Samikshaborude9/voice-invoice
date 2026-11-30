@@ -1,0 +1,34 @@
+# One command:  docker compose up --build   ->  open http://localhost:3000
+# No keys needed. Without Azure OpenAI keys the app uses its rule-based parser only.
+services:
+  backend:
+    build: ./backend
+    environment:
+      # Local SQLite on a volume with sample data. Set DATABASE_URL in .env to use Neon Postgres instead.
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/voice_invoice.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      API_KEY: ${API_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION:-2025-01-01-preview}
+    volumes:
+      - billdata:/data
+    ports:
+      - "8000:8000"   # API + Swagger docs at http://localhost:8000/docs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"   # the app
+
+volumes:
+  billdata:
