@@ -1,0 +1,154 @@
+export type BillType = 'SALES' | 'PURCHASE' | 'SALES_RETURN' | 'PURCHASE_RETURN'
+export type TaxType = 'E' | 'I' | 'N'
+export type RateType = 'CASH' | 'CREDIT' | 'OUTLET' | 'MRP'
+export type Lang = 'auto' | 'en' | 'hi' | 'mr'
+
+export interface InvoiceItem {
+  id: string
+  line_no: number
+  product_id: number
+  product_name: string
+  unit: string
+  hsn_code: string | null
+  quantity: number
+  rate: number
+  discount_pct: number
+  discount_amt: number
+  gst_rate: number
+  taxable_amt: number
+  gst_amt: number
+  line_total: number
+  batch_id: number | null
+  batch_no: string | null
+  exp_date: string | null
+  mrp: number
+  free_qty: number
+  scheme_pct: number
+  scheme_amt: number
+  cgst_amt: number
+  sgst_amt: number
+  igst_amt: number
+  ref_item_id: string | null
+  returned_qty: number
+}
+
+export interface PendingQuestion {
+  kind: 'product' | 'party' | 'quantity' | 'batch' | 'confirm_save' | 'confirm_delete'
+  prompt: string
+  options: { index: number; label: string }[]
+}
+
+export interface Invoice {
+  id: string
+  bill_type: BillType
+  bill_number: string | null
+  status: 'DRAFT' | 'SAVED' | 'CANCELLED'
+  party_id: number | null
+  party_name: string | null
+  language: string
+  subtotal: number
+  discount_total: number
+  taxable_total: number
+  gst_total: number
+  freight: number
+  round_off: number
+  grand_total: number
+  bill_date: string | null
+  tax_type: TaxType
+  rate_type: RateType
+  pay_mode: 'CASH' | 'CREDIT'
+  payment_term: string | null
+  cash_paid: number
+  bank_paid: number
+  bank_mode: string | null
+  credit_amount: number
+  postage: number
+  gross_bill_discount: number
+  narration: string | null
+  cgst_total: number
+  sgst_total: number
+  igst_total: number
+  ref_invoice_id: string | null
+  items: InvoiceItem[]
+  pending: PendingQuestion | null
+  current_line_id: string | null
+  highlight_line_id: string | null
+  version: number
+  created_at: string
+  saved_at: string | null
+}
+
+export interface ReplyMessage {
+  kind: 'success' | 'error' | 'question' | 'warning'
+  text: string
+}
+
+export interface VoiceReply {
+  invoice: Invoice
+  messages: ReplyMessage[]
+  speak: string
+  status: 'ok' | 'clarify' | 'confirm' | 'unclear' | 'error' | 'saved' | 'deleted'
+  lang: 'en' | 'hi' | 'mr'
+  transcript: string
+  normalized: string
+  parser: string
+  actions: Record<string, unknown>[]
+  listen_again: boolean
+}
+
+export interface Product {
+  id: number
+  sku: string
+  name: string
+  category: string
+  unit: string
+  hsn_code: string | null
+  gst_rate: number
+  sale_price: number
+  purchase_price: number
+  stock_qty: number
+  reorder_level: number
+}
+
+export interface Party {
+  id: number
+  name: string
+  party_type: 'CUSTOMER' | 'SUPPLIER'
+  phone: string | null
+  gstin: string | null
+  city: string | null
+  gst_state_code: string | null
+  credit_limit: number | null
+}
+
+export interface Batch {
+  id: number
+  batch_no: string
+  exp_date: string
+  expired: boolean
+  mrp: number
+  purchase_rate: number
+  sale_rate_cash: number
+  sale_rate_credit: number
+  sale_rate_outlet: number
+  on_hand: number
+}
+
+export interface Outstanding {
+  party_id: number
+  name: string
+  outstanding: number
+  credit_limit: number | null
+}
+
+export interface InvoiceSummary {
+  id: string
+  bill_type: BillType
+  bill_number: string | null
+  status: string
+  party_name: string | null
+  grand_total: number
+  item_count: number
+  created_at: string
+  saved_at: string | null
+}
