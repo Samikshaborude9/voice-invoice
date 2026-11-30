@@ -6,7 +6,7 @@ services:
     environment:
       # Local SQLite on a volume with sample data. Set DATABASE_URL in .env to use Neon Postgres instead.
       DATABASE_URL: ${DATABASE_URL:-sqlite:////data/voice_invoice.db}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      CORS_ORIGINS: "${CORS_ORIGINS:-*}"
       API_KEY: ${API_KEY:-}
       AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
       AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}

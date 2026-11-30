@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     # postgresql+psycopg2://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
     database_url: str = "sqlite:///./voice_invoice_dev.db"
     # Frontend origins allowed to call the API.
-    cors_origins: str = "http://localhost:5180,http://127.0.0.1:5180,http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "*"
     # Shared secret (header X-API-Key). Empty = auth disabled (local dev).
     api_key: str = ""
 
