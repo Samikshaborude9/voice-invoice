@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     whatsapp_app_secret: str = ""  # verifies X-Hub-Signature-256 on incoming webhooks
     whatsapp_allowed_numbers: str = ""  # comma-separated digits (e.g. 919876543210); empty = anyone
     whatsapp_graph_version: str = "v21.0"
+    # Vercel sets VERCEL=1. Serverless may stop work scheduled after the response, so the webhook works inline there.
+    vercel: bool = False
 
     @field_validator("database_url", mode="before")
     @classmethod

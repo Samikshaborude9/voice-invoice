@@ -30,3 +30,25 @@ def test_webhook_verification(client):
     assert ok.status_code == 200 and ok.text == "123"
     bad = client.get("/api/v1/whatsapp/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "x", "hub.challenge": "123"})
     assert bad.status_code == 403
+
+
+def test_webhook_handles_a_retried_message_once(client, monkeypatch):
+    from app import api_whatsapp
+    from app.core.config import settings
+
+    handled = []
+    monkeypatch.setattr(api_whatsapp, "_run", lambda todo: handled.extend(todo))
+    monkeypatch.setattr(settings, "whatsapp_access_token", "t")
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", "1")
+    monkeypatch.setattr(settings, "whatsapp_app_secret", "")
+    monkeypatch.setattr(settings, "whatsapp_allowed_numbers", "")
+    monkeypatch.setattr(settings, "vercel", True)  # inline path: done before the response
+    body = {"entry": [{"changes": [{"value": {"messages": [
+        {"id": "wamid.retry-test", "from": "919999900003", "type": "text", "text": {"body": "hi"}}
+    ]}}]}]}
+
+    assert client.post("/api/v1/whatsapp/webhook", json=body).status_code == 200
+    assert len(handled) == 1
+    api_whatsapp._seen.clear()  # a retry landing on another instance has an empty memory
+    assert client.post("/api/v1/whatsapp/webhook", json=body).status_code == 200
+    assert len(handled) == 1

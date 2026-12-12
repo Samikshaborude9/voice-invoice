@@ -309,6 +309,15 @@ class WhatsAppSession(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class WhatsAppMessage(Base):
+    """WhatsApp message ids already handled. Meta retries deliveries, possibly to another server instance."""
+
+    __tablename__ = "whatsapp_messages"
+
+    id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class User(Base):
     __tablename__ = "users"
 

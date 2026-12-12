@@ -8,20 +8,33 @@ import logging
 from collections import OrderedDict
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.models import WhatsAppMessage
 from app.services.whatsapp_service import WhatsAppBot
 
 logger = logging.getLogger("voice_invoice.whatsapp")
 whatsapp = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
 
-_seen: "OrderedDict[str, None]" = OrderedDict()  # Meta retries deliveries; process each message id once
+_seen: "OrderedDict[str, None]" = OrderedDict()  # fast in-memory check; the database is the real record
 
 
 def _first_time(message_id: str) -> bool:
+    """Meta retries deliveries, possibly to another instance: claim each message id once, in the database."""
+    if not message_id:
+        return True
     if message_id in _seen:
         return False
+    with SessionLocal() as db:
+        db.add(WhatsAppMessage(id=message_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            return False
     _seen[message_id] = None
     while len(_seen) > 2000:
         _seen.popitem(last=False)
@@ -74,5 +87,9 @@ async def receive(request: Request, background: BackgroundTasks) -> dict[str, st
                     continue
                 todo.append((phone, message))
     if todo:
-        background.add_task(_run, todo)  # answer Meta within seconds; the bot replies via the send API
+        if settings.vercel:
+            # Serverless may freeze the function once the response is sent, so finish the work first.
+            await run_in_threadpool(_run, todo)
+        else:
+            background.add_task(_run, todo)  # answer Meta within seconds; the bot replies via the send API
     return {"status": "ok"}
