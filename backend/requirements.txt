@@ -9,3 +9,4 @@ openai>=1.30.0
 indic-transliteration>=2.3.75
 pytest>=8.0
 httpx>=0.27
+PyJWT>=2.8

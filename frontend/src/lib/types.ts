@@ -33,7 +33,7 @@ export interface InvoiceItem {
 }
 
 export interface PendingQuestion {
-  kind: 'product' | 'party' | 'quantity' | 'batch' | 'confirm_save' | 'confirm_delete'
+  kind: 'product' | 'party' | 'quantity' | 'batch' | 'confirm_save' | 'confirm_delete' | 'master_confirm'
   prompt: string
   options: { index: number; label: string }[]
 }
@@ -45,6 +45,9 @@ export interface Invoice {
   status: 'DRAFT' | 'SAVED' | 'CANCELLED'
   party_id: number | null
   party_name: string | null
+  supplier_bill_no: string | null
+  location_id: number | null
+  location_name: string | null
   language: string
   subtotal: number
   discount_total: number
@@ -94,6 +97,7 @@ export interface VoiceReply {
   parser: string
   actions: Record<string, unknown>[]
   listen_again: boolean
+  master_changed: boolean
 }
 
 export interface Product {
@@ -108,6 +112,8 @@ export interface Product {
   purchase_price: number
   stock_qty: number
   reorder_level: number
+  aliases: string[]
+  is_active: boolean
 }
 
 export interface Party {
@@ -119,6 +125,10 @@ export interface Party {
   city: string | null
   gst_state_code: string | null
   credit_limit: number | null
+  address: string | null
+  opening_balance: number
+  aliases: string[]
+  is_active: boolean
 }
 
 export interface Batch {
@@ -151,4 +161,107 @@ export interface InvoiceSummary {
   item_count: number
   created_at: string
   saved_at: string | null
+}
+
+export interface StockLocation {
+  id: number
+  name: string
+  default_purchase: boolean
+  default_sales: boolean
+  is_active: boolean
+  stock_qty: number
+}
+
+export interface Category {
+  id: number
+  name: string
+  is_active: boolean
+  product_count: number
+}
+
+export interface Unit {
+  id: number
+  name: string
+  is_active: boolean
+  product_count: number
+}
+
+export interface StockRow {
+  product_id: number
+  product_name: string
+  unit: string
+  location_id: number | null
+  location_name: string | null
+  batch_id: number
+  batch_no: string
+  exp_date: string
+  on_hand: number
+}
+
+export type ProductInput = {
+  name: string
+  category: string
+  unit: string
+  hsn_code?: string | null
+  gst_rate?: number
+  sale_price?: number
+  purchase_price?: number
+  reorder_level?: number
+  opening_qty?: number | null
+}
+
+export type PartyInput = {
+  name: string
+  party_type: 'CUSTOMER' | 'SUPPLIER'
+  phone?: string | null
+  gstin?: string | null
+  city?: string | null
+  address?: string | null
+  credit_limit?: number | null
+  opening_balance?: number | null
+}
+
+export type ItemInput = {
+  product_id: number
+  quantity: number
+  rate?: number
+  gst?: number
+  discount?: number
+  free_qty?: number
+  scheme?: number
+  mrp?: number
+  batch_no?: string
+  expiry?: string // yyyy-mm-dd
+}
+
+export interface AccGroup {
+  id: number
+  name: string
+  under_group_id: number | null
+  under_group_name: string | null
+  affect_gross_profit: string
+  nature: string
+  is_fixed: boolean
+  ledger_count: number
+}
+
+export interface AccLedger {
+  id: number
+  name: string
+  group_id: number
+  group_name: string | null
+  contact: string | null
+  gstin: string | null
+  pan: string | null
+  address: string | null
+  opening_balance: number
+  dr_cr_type: 'DR' | 'CR'
+  description: string | null
+  bank_name: string | null
+  account_no: string | null
+  ifsc_code: string | null
+  upi_id: string | null
+  is_default_bank: boolean
+  is_active: boolean
+  is_fixed: boolean
 }

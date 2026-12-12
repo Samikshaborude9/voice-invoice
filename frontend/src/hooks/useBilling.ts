@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '@/lib/api'
-import type { Invoice, Lang, VoiceReply } from '@/lib/types'
+import type { Invoice, ItemInput, Lang, VoiceReply } from '@/lib/types'
 
 type NewBillType = 'SALES' | 'PURCHASE'
 
@@ -85,6 +85,34 @@ export function useBilling(language: Lang) {
     [apply, language, startNew],
   )
 
+  /** Form entry of a bill line (same rules as voice). Returns the reply so the UI can show its messages. */
+  const manual = useCallback(
+    async (call: (id: string, language: Lang) => Promise<VoiceReply>): Promise<VoiceReply | null> => {
+      const current = invoiceRef.current
+      if (!current) return null
+      setBusy(true)
+      setError(null)
+      try {
+        const r = await call(current.id, language)
+        setReply(r)
+        apply(r.invoice)
+        return r
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'Something went wrong.')
+        return null
+      } finally {
+        setBusy(false)
+      }
+    },
+    [apply, language],
+  )
+  const addItem = useCallback((body: ItemInput) => manual((id, lang) => api.addItem(id, body, lang)), [manual])
+  const editItem = useCallback(
+    (itemId: string, body: Partial<Omit<ItemInput, 'product_id'>>) => manual((id, lang) => api.editItem(id, itemId, body, lang)),
+    [manual],
+  )
+  const removeItem = useCallback((itemId: string) => manual((id, lang) => api.removeItem(id, itemId, lang)), [manual])
+
   const patch = useCallback(
     async (body: Parameters<typeof api.patchInvoice>[1]) => {
       const current = invoiceRef.current
@@ -110,5 +138,5 @@ export function useBilling(language: Lang) {
     [apply],
   )
 
-  return { invoice, reply, busy, error, savedBill, send, patch, startNew, adopt, clearError: () => setError(null) }
+  return { invoice, reply, busy, error, savedBill, send, addItem, editItem, removeItem, patch, startNew, adopt, clearError: () => setError(null) }
 }

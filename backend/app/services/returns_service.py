@@ -45,6 +45,7 @@ def start_return(svc: InvoiceService, draft: Invoice, original: Invoice) -> int:
         raise BillError("return_bill_not_found", hint=original.bill_number or "")
     draft.bill_type = RETURN_OF[original.bill_type]
     draft.ref_invoice_id = original.id
+    draft.location_id = original.location_id  # stock goes back to / leaves the same place
     draft.party_id, draft.party_name = original.party_id, original.party_name
     draft.tax_type, draft.rate_type = original.tax_type, original.rate_type
     draft.freight = draft.postage = draft.gross_bill_discount = 0

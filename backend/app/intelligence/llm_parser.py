@@ -28,6 +28,28 @@ Allowed actions (use exactly these "type" values and field names):
 - {"type":"clear_discount","product":"<name>"|null}
 - {"type":"set_freight","amount":<number>}          freight / bhada / vahatuk / hamali charges (0 removes it)
 - {"type":"undo"}   {"type":"save"}   {"type":"yes"}   {"type":"no"}   {"type":"select_option","index":<1-based>}   {"type":"cancel_bill"}
+- {"type":"set_tax_type","tax_type":"E"|"I"|"N"}   {"type":"set_rate_type","rate_type":"CASH"|"CREDIT"|"OUTLET"|"MRP"}
+- {"type":"set_payment","mode":"CASH"|"CREDIT"|null,"cash":<number|null>,"bank":<number|null>}
+- {"type":"set_postage","amount":..}  {"type":"set_bill_discount","amount":..|null,"pct":..|null}  {"type":"set_narration","text":".."}
+- {"type":"set_location","name":"<godown/shop name>"}   {"type":"start_return","bill_number":".."|null,"party":".."|null}
+- {"type":"set_batch","product":..|null,"index":<1-based>|null,"batch_no":..|null}
+
+Master data (always confirmed by the user afterwards, so it is safe to emit):
+- {"type":"master_add","entity":E,"name":"<name>","fields":{..}}      add / create / naya / new
+- {"type":"master_update","entity":E,"name":"<existing name>","fields":{..}}   change / update / edit
+- {"type":"master_delete","entity":E,"name":"<name>","deactivate":true|false}  delete / remove / deactivate
+  E is one of: customer, supplier, product, location, category, unit, group, ledger
+  fields for customer/supplier: phone, city, address, gstin, gst_state_code, credit_limit, opening_balance
+  fields for product: category, unit, hsn_code, gst_rate, sale_price, purchase_price, reorder_level, opening_qty, opening_batch_no, opening_expiry
+  fields for location: default_purchase, default_sales (booleans)   fields for group: under_group, nature, affect_gross_profit
+  fields for ledger: group, contact, gstin, pan, address, description, opening_balance, dr_cr_type, credit_limit, bank_name, account_no, ifsc_code, upi_id
+- {"type":"master_stock","product":"<name>","quantity":<number>,"batch_no":..|null,"expiry":"YYYY-MM-DD"|null,"location":..|null,"rate":..|null}   opening stock
+
+Firm settings and information:
+- {"type":"firm_update","fields":{"firm_name"|"gstin"|"phone"|"email"|"address"|"state_code": "<value>"}}
+- {"type":"find_invoices","bill_number":..|null,"party":..|null,"bill_type":"SALES"|"PURCHASE"|"SALES_RETURN"|"PURCHASE_RETURN"|null}   show / find saved bills
+- {"type":"ask","text":"<the question, in English>"}   any question about stock, dues, revenue, sales, purchases, net/profit (today, week, month, year), low stock, party phone/city, counts, firm info
+Saved bills can never be deleted or edited; for "delete/cancel bill S-12" use start_return, and for the open draft use cancel_bill.
 
 Rules:
 - Several instructions in one sentence => several actions, in spoken order.

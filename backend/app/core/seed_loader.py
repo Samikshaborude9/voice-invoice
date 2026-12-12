@@ -15,7 +15,9 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import FirmSettings, Party, Product, StockBatch, StockMovement
+from sqlalchemy import update
+
+from app.models import AccGroup, AccLedger, Category, FirmSettings, Invoice, Party, Product, StockBatch, StockLocation, StockMovement, Unit
 
 SEED_FILE = Path(__file__).resolve().parents[2] / "db" / "seed.sql"
 
@@ -72,6 +74,8 @@ def _seed_firm_batches(db: Session) -> None:
             party.gst_state_code = "23" if party.city in ("Indore", "Bhopal") else "27"
         if party.credit_limit is None and party.party_type == "CUSTOMER":
             party.credit_limit = 10000 if party.name == "Vanita Deshmukh" else 50000
+    location = _seed_masters(db)
+    _seed_accounts(db)
     for product in db.scalars(select(Product)):
         if db.scalars(select(StockBatch.id).where(StockBatch.product_id == product.id)).first():
             continue
@@ -89,7 +93,51 @@ def _seed_firm_batches(db: Session) -> None:
         db.flush()
         db.add(
             StockMovement(
-                product_id=product.id, batch_id=batch.id, movement_type="OPENING",
+                product_id=product.id, batch_id=batch.id, location_id=location.id, movement_type="OPENING",
                 qty_change=product.stock_qty, balance_after=product.stock_qty,
             )
         )
+
+
+def _seed_masters(db: Session) -> StockLocation:
+    """Categories + units from the products, one default stock location, and backfill location_id."""
+    for name in sorted({p.category for p in db.scalars(select(Product))}):
+        if not db.scalars(select(Category.id).where(Category.name == name)).first():
+            db.add(Category(name=name))
+    for name in sorted({p.unit for p in db.scalars(select(Product))}):
+        if not db.scalars(select(Unit.id).where(Unit.name == name)).first():
+            db.add(Unit(name=name))
+    location = db.scalars(select(StockLocation).order_by(StockLocation.id)).first()
+    if location is None:
+        location = StockLocation(name="Main Godown", default_purchase=True, default_sales=True)
+        db.add(location)
+    db.flush()
+    db.execute(update(StockMovement).where(StockMovement.location_id.is_(None)).values(location_id=location.id))
+    db.execute(update(Invoice).where(Invoice.location_id.is_(None)).values(location_id=location.id))
+    return location
+
+
+def _seed_accounts(db: Session) -> None:
+    """Fixed account groups + ledgers: read from migrations/004 so SQLite and Neon start identical."""
+    sql = (SEED_FILE.parent / "migrations" / "004_acc_group_ledger.sql").read_text(encoding="utf-8")
+    groups = {g for g in db.scalars(select(AccGroup.id))}
+    for row in _rows_of(sql, "acc_groups"):
+        gid, name, under, gp, nature = row
+        if gid not in groups:
+            db.add(AccGroup(id=gid, name=name, under_group_id=under, affect_gross_profit=gp, nature=nature))
+    db.flush()
+    ledgers = {l for l in db.scalars(select(AccLedger.id))}
+    for gid, name, group_id, drcr in _rows_of(sql, "acc_ledgers"):
+        if gid not in ledgers:
+            db.add(AccLedger(id=gid, name=name, group_id=group_id, dr_cr_type=drcr, opening_balance=0))
+    db.flush()
+
+
+def _rows_of(sql: str, table: str) -> list[tuple]:
+    block = re.search(rf"INSERT INTO {table} \(.*?\) VALUES(.*?)ON CONFLICT", sql, re.S)
+    rows = []
+    for line in (block.group(1) if block else "").splitlines():
+        line = line.strip().rstrip(",")
+        if line.startswith("("):
+            rows.append(ast.literal_eval(line.replace("NULL", "None")))
+    return rows

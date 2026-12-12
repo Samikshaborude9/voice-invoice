@@ -245,6 +245,9 @@ def items_text(n: int, lang: str) -> str:
 from app.services.messages_sales import FIELD_LABEL, RATE_LABEL, SALES_MESSAGES, TAX_LABEL  # noqa: E402
 
 MESSAGES.update(SALES_MESSAGES)
+from app.services.messages_master import ENTITY_LABEL, FIELD_NAMES, MASTER_MESSAGES  # noqa: E402
+
+MESSAGES.update(MASTER_MESSAGES)
 
 
 def tax_label(tax_type: str, lang: str) -> str:
@@ -257,3 +260,11 @@ def rate_label(rate_type: str, lang: str) -> str:
 
 def field_label(field: str, lang: str) -> str:
     return FIELD_LABEL[field][lang_or_en(lang)]
+
+
+def entity_label(entity: str, lang: str) -> str:
+    return ENTITY_LABEL.get(entity, {}).get(lang_or_en(lang)) or entity
+
+
+def master_field(field: str, lang: str) -> str:
+    return FIELD_NAMES.get(field, {}).get(lang_or_en(lang)) or field

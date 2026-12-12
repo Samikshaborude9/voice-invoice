@@ -9,6 +9,7 @@ Safety rules (from the product brief):
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -21,14 +22,17 @@ from sqlalchemy.orm import Session
 
 from app.intelligence import actions as A
 from app.intelligence.llm_parser import create_provider, parse_with_llm
+from app.intelligence.master_parser import parse as master_parse, parse_location_switch
 from app.intelligence.matching import match_option_by_text, match_party, match_product
 from app.intelligence.normalizer import detect_language_strict, normalize
 from app.intelligence.rule_parser import parse as rule_parse
 from app.models import CommandLog, Invoice, InvoiceItem, Party, Product, StockBatch
 from app.services import messages as M
 from app.services import returns_service as R
+from app.services import agent_tools as tools
 from app.services import stock_service as stock
 from app.services.invoice_service import RETURN_TYPES, BillError, InvoiceService
+from app.services.master_voice import MasterVoice
 from app.services.invoice_math import d
 
 QUESTION_KINDS = {"product", "party", "quantity", "batch"}
@@ -46,8 +50,10 @@ class Run:
     lang: str
     messages: list[Message] = field(default_factory=list)
     changed: bool = False
+    master_changed: bool = False  # a master record (product, customer, ...) was created / edited / removed
     status: str = "ok"  # ok | clarify | confirm | unclear | error | saved | deleted
     forced_product_id: int | None = None
+    forced_line_id: uuid.UUID | None = None  # manual form edits name the exact bill line
 
     def say(self, kind: str, text: str) -> None:
         self.messages.append(Message(kind, text))
@@ -64,6 +70,7 @@ class Reply:
     parser: str
     actions: list[dict]
     listen_again: bool
+    master_changed: bool = False
 
     @property
     def speak(self) -> str:
@@ -78,6 +85,7 @@ class VoiceEngine:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.svc = InvoiceService(db)
+        self.masters = MasterVoice(db)
         self._products: list[Product] | None = None
 
     # ================================================================== public API
@@ -94,10 +102,24 @@ class VoiceEngine:
 
         actions: list[A.Action] = []
         parser = "none"
+        from_master = False
         if norm.text.strip():
-            parsed = rule_parse(norm.text, invoice.bill_type)
-            actions, parser = parsed.actions, "rules"
-            if not actions or parsed.leftovers:
+            master = None
+            if not invoice.pending or invoice.pending.get("kind") != "master_confirm":
+                master = master_parse(norm.text, text)
+                if master is None:
+                    master = self._agent_rules(invoice, text, norm.text)
+                elif self._messy_master(master):
+                    master = None  # rule-parsed name looks wrong ("Green Seeds In Pune With"): let the AI model read it
+                if master is None and invoice.bill_type in ("SALES", "PURCHASE") and not invoice.pending:
+                    switch = parse_location_switch(norm.text)
+                    master = [switch] if switch else None
+            if master:
+                actions, parser, from_master = master, "rules", True
+            else:
+                parsed = rule_parse(norm.text, invoice.bill_type)
+                actions, parser = parsed.actions, "rules"
+            if not master and (not actions or parsed.leftovers):
                 llm_actions = self._try_llm(invoice, text, norm.text)
                 if llm_actions:
                     actions, parser = llm_actions, "llm"
@@ -122,6 +144,14 @@ class VoiceEngine:
 
         if run.status == "ok" and run.messages and all(m.kind == "error" for m in run.messages):
             run.status = "error"
+            if parser == "rules" and not from_master and not run.changed and not pending and norm.text.strip():
+                retry = self._try_llm(invoice, text, norm.text)  # rules failed: let the AI model try before giving up
+                if retry:
+                    run = Run(lang=lang)
+                    self._execute(run, invoice, retry)
+                    actions, parser = retry, "llm"
+                    if run.status == "ok" and run.messages and all(m.kind == "error" for m in run.messages):
+                        run.status = "error"
         invoice.updated_at = datetime.now(timezone.utc)
         self._log(invoice, source, text, norm.text, norm.lang, parser, actions, run, snapshot)
         self.db.commit()
@@ -136,6 +166,30 @@ class VoiceEngine:
             parser=parser,
             actions=[a.model_dump(exclude_none=True) for a in actions],
             listen_again=listen_again,
+            master_changed=run.master_changed,
+        )
+
+    # ================================================================== manual (form) edits
+    def manual(self, invoice: Invoice, action: A.Action, label: str, language: str = "auto", product_id: int | None = None,
+               line_id: uuid.UUID | None = None) -> Reply:
+        """Run one form-entered change through the same rules as a spoken one (stock, batches, GST, undo)."""
+        if invoice.status != "DRAFT":
+            raise HTTPException(status_code=409, detail="This bill is already finalised. Start a new bill.")
+        lang = language if language in ("en", "hi", "mr") else "en"
+        run = Run(lang=lang)
+        run.forced_product_id, run.forced_line_id = product_id, line_id
+        snapshot = self.svc.snapshot(invoice)
+        invoice.highlight_line_id = None
+        invoice.pending = None
+        self._execute(run, invoice, [action])
+        if run.status == "ok" and run.messages and all(m.kind == "error" for m in run.messages):
+            run.status = "error"
+        invoice.updated_at = datetime.now(timezone.utc)
+        self._log(invoice, "typed", label, label, None, "form", [action], run, snapshot)
+        self.db.commit()
+        return Reply(
+            invoice=invoice, messages=run.messages, status=run.status, lang=lang, transcript=label, normalized=label,
+            parser="form", actions=[action.model_dump(exclude_none=True)], listen_again=False, master_changed=False,
         )
 
     # ================================================================== helpers
@@ -162,6 +216,49 @@ class VoiceEngine:
             .limit(1)
         ).first()
         return last or "en"
+
+    @staticmethod
+    def _messy_master(actions: list[A.Action]) -> bool:
+        first = actions[0]
+        name = getattr(first, "name", "") or ""
+        return bool(create_provider()) and bool(re.search(r"\b(in|with|having|at|from|called|named|who|whose)\b", name, re.I))
+
+    _PARTY_CMD = re.compile(
+        r"^(?:(?:please|ok|okay|now|no|nahi|hmm)\s+)*(?:(?:select|choose|set|pick|change|use|take|enter|put|with)\s+)?(?:the\s+)?"
+        r"(?:customer|supplier|vendor|party)\s*(?:name\s+)?(?:is\s+|to\s+|as\s+|:\s*)?(?P<name>.*)$",
+        re.I,
+    )
+
+    def _party_rule(self, invoice: Invoice, normalized: str) -> list[A.Action] | None:
+        """'select supplier Kisan Agro' / 'customer Rahul' / bare 'select supplier' on a sales or purchase bill."""
+        if invoice.bill_type not in ("SALES", "PURCHASE") or (invoice.pending or {}).get("kind") == "master_confirm":
+            return None
+        m = self._PARTY_CMD.match(re.sub(r"\s+", " ", normalized.strip().rstrip(".?!")))
+        if not m:
+            return None
+        name = m.group("name").strip()
+        if re.search(r"\d", name) or len(name.split()) > 6 or re.search(r"\b(?:bill|banao|sales|kharid|liye|naam|sathi|purchase)\b", name):
+            return None  # a billing header ("<party> ke liye sales bill banao") is the rule parser's job
+        return [A.SetParty(name=name)] if name else [A.ListParties()]
+
+    def _agent_rules(self, invoice: Invoice, text: str, normalized: str = "") -> list[A.Action] | None:
+        """Party selection, firm settings, saved-bill search and business questions."""
+        party = self._party_rule(invoice, normalized or text)
+        if party:
+            invoice.pending = None  # choosing a party also escapes any stuck product / quantity question
+            return party
+        if invoice.pending:
+            return None
+        raw = text.strip()
+        firm = tools.parse_firm_update(raw)
+        if firm:
+            return [firm]
+        found = tools.parse_find_invoices(self.db, raw)
+        if found:
+            return [found]
+        if tools.answer(self.db, raw) is not None:
+            return [A.Ask(text=raw)]
+        return None
 
     def _try_llm(self, invoice: Invoice, raw: str, normalized: str) -> list[A.Action]:
         provider = create_provider()
@@ -281,6 +378,25 @@ class VoiceEngine:
             invoice.pending = None  # bill is being edited again: the confirmation no longer applies
             return actions
 
+        if kind == "master_confirm":
+            if isinstance(first, A.Yes):
+                invoice.pending = None
+                self.masters.execute(run, A.validate_actions([pending["action"]])[0])
+                invoice.pending = None  # (a rollback inside execute can bring the old question back)
+                if run.master_changed:
+                    self._products = None
+                return []
+            if isinstance(first, A.No):
+                invoice.pending = None
+                run.say("success", M.t("m_declined", lang))
+                return []
+            if not actions:
+                run.say("question", M.t("need_yes_no", lang) + " " + pending["prompt"])
+                run.status = "confirm"
+                return []
+            invoice.pending = None
+            return actions
+
         if kind == "confirm_delete":
             if isinstance(first, A.Yes):
                 invoice.pending = None
@@ -332,6 +448,15 @@ class VoiceEngine:
             A.SetNarration: self._set_narration,
             A.SetRoundOff: self._set_round_off,
             A.StartReturn: self._start_return,
+            A.MasterAdd: self._master,
+            A.MasterUpdate: self._master,
+            A.MasterDelete: self._master,
+            A.MasterStock: self._master,
+            A.SetLocation: self._set_location,
+            A.ListParties: self._list_parties,
+            A.Ask: self._ask_question,
+            A.FirmUpdate: self._master,
+            A.FindInvoices: self._find_invoices,
         }.get(type(action))
         if handler is None:
             if isinstance(action, A.Undo):
@@ -346,6 +471,7 @@ class VoiceEngine:
                 run.say("error", M.t("switch_blocked", run.lang))
                 return "stop"
             invoice.bill_type = action.bill_type
+            invoice.location_id = self.svc.default_location_id(action.bill_type)
             invoice.party_id = invoice.party_name = None  # customer vs supplier lists differ
         run.changed = True
         run.say("success", M.t(f"type_{action.bill_type}", run.lang))
@@ -384,6 +510,47 @@ class VoiceEngine:
         run.changed = True
         role = "customer" if party.party_type == "CUSTOMER" else "supplier"
         run.say("success", M.t(f"party_{role}", run.lang, name=party.name))
+
+    def _master(self, run: Run, invoice: Invoice, action: A.Action, rest) -> str:
+        self.masters.propose(run, invoice, action)
+        return "stop"
+
+    def _list_parties(self, run: Run, invoice: Invoice, action: A.ListParties, rest) -> str:
+        if self._is_return(invoice):
+            run.say("error", M.t("unchanged", run.lang))
+            return "stop"
+        role = "customer" if invoice.bill_type == "SALES" else "supplier"
+        parties = self._parties(role)
+        if not parties:
+            run.say("error", M.t("party_not_found", run.lang, role=M.role_word(role, run.lang), hint=""))
+            return "stop"
+        options = [{"index": i, "id": p.id, "label": self._party_label(p)} for i, p in enumerate(parties, 1)]
+        prompt = M.t("ask_party", run.lang, role=M.role_word(role, run.lang), options=M.options_text([o["label"] for o in options[:5]], run.lang))
+        self._ask(run, invoice, "party", prompt, options, action, rest)  # all parties stay matchable by name; five are read out
+        return "stop"
+
+    def _ask_question(self, run: Run, invoice: Invoice, action: A.Ask, rest) -> str:
+        answer = tools.answer(self.db, action.text)
+        run.say("success" if answer else "error", answer or M.t("unclear", run.lang))
+        return "stop"
+
+    def _find_invoices(self, run: Run, invoice: Invoice, action: A.FindInvoices, rest) -> str:
+        run.say("success", tools.find_invoices(self.db, action))
+        return "stop"
+
+    def _set_location(self, run: Run, invoice: Invoice, action: A.SetLocation, rest) -> str:
+        if self._is_return(invoice) or invoice.items:
+            run.say("error", M.t("location_switch_blocked", run.lang))
+            return "stop"
+        locations = self.masters.svc.list_locations()
+        decision = match_party(locations, action.name)
+        if decision.kind != "match":
+            run.say("error", M.t("location_not_found", run.lang, name=action.name))
+            return "stop"
+        invoice.location_id = decision.entity.id
+        run.changed = True
+        run.say("success", M.t("m_location_set", run.lang, name=decision.entity.name))
+        return "continue"
 
     def _set_tax_type(self, run: Run, invoice: Invoice, action: A.SetTaxType, rest) -> str:
         if self._is_return(invoice):
@@ -550,7 +717,7 @@ class VoiceEngine:
         return self._add_purchase_line(run, invoice, product, quantity, action)
 
     def _add_sales_line(self, run: Run, invoice: Invoice, product: Product, quantity: float, action: A.AddItem) -> str:
-        stocks = stock.batches_for_product(self.db, product.id, invoice.items)
+        stocks = stock.batches_for_product(self.db, product.id, invoice.items, location_id=invoice.location_id)
         alloc = stock.allocate(stocks, d(quantity))
         if alloc.shortfall > 0:
             if alloc.all_expired:
@@ -651,6 +818,10 @@ class VoiceEngine:
         if not invoice.items:
             run.say("error", M.t("no_items", run.lang))
             return None, "stop"
+        if run.forced_line_id:
+            line_id, run.forced_line_id = run.forced_line_id, None
+            line = self.svc.find_item(invoice, line_id)
+            return line, "ok" if line else "stop"
         if run.forced_product_id:
             product_id, run.forced_product_id = run.forced_product_id, None
             line = next((i for i in invoice.items if i.product_id == product_id), None)
@@ -680,7 +851,7 @@ class VoiceEngine:
         if invoice.bill_type != "SALES" or not line.batch_id:
             return True
         others = [i for i in invoice.items if i.id != line.id]
-        for s in stock.batches_for_product(self.db, line.product_id, others):
+        for s in stock.batches_for_product(self.db, line.product_id, others, location_id=invoice.location_id):
             if s.batch.id == line.batch_id and d(qty) + d(free) > s.available:
                 run.say("error", M.t("insufficient_stock", run.lang, product=line.product_name, stock=M.number(_f(s.available))))
                 return False
@@ -812,7 +983,7 @@ class VoiceEngine:
         if line is None:
             return "stop"
         others = [i for i in invoice.items if i.id != line.id]
-        options_src = [s for s in stock.batches_for_product(self.db, line.product_id, others) if not s.expired and s.available > 0]
+        options_src = [s for s in stock.batches_for_product(self.db, line.product_id, others, location_id=invoice.location_id) if not s.expired and s.available > 0]
         if not options_src:
             run.say("error", M.t("no_batch", run.lang, product=line.product_name))
             return "stop"
@@ -837,7 +1008,7 @@ class VoiceEngine:
 
     def _apply_batch(self, run: Run, invoice: Invoice, line: InvoiceItem, batch: StockBatch) -> None:
         others = [i for i in invoice.items if i.id != line.id]
-        for s in stock.batches_for_product(self.db, line.product_id, others):
+        for s in stock.batches_for_product(self.db, line.product_id, others, location_id=invoice.location_id):
             if s.batch.id == batch.id and d(line.quantity) + d(line.free_qty) > s.available:
                 run.say("error", M.t("insufficient_stock", run.lang, product=line.product_name, stock=M.number(_f(s.available))))
                 return

@@ -29,7 +29,7 @@ from app.intelligence.actions import (
 )
 
 NUM = r"(\d+(?:\.\d+)?)"
-QTY_UNITS = r"(?:nag|packet|bag|bottle|piece|roll|pump|unit|units|box|bori)"
+QTY_UNITS = r"(?:nag|packet|bag|bottle|piece|roll|pump|unit|units|box|bori|carton|can|tin|sachet|strip|tube|jar|drum|sack|set|pair|dozen|tray|pcs|pkt|litre|ltr)"
 SIZE_UNITS = r"(?:kg|gm|g|ml|l|m|mm)"
 
 STOPWORDS = {

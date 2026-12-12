@@ -49,6 +49,84 @@ class FirmSettings(Base):
     firm_name: Mapped[str] = mapped_column(String(150), default="My Agro Shop")
     gstin: Mapped[str | None] = mapped_column(String(20))
     state_code: Mapped[str] = mapped_column(String(2), default="27")
+    address: Mapped[str | None] = mapped_column(String(300))
+    phone: Mapped[str | None] = mapped_column(String(20))
+    email: Mapped[str | None] = mapped_column(String(254))
+
+
+class StockLocation(Base):
+    """Godown / shop / warehouse. Stock is tracked per location (SoulAgroNexus: max 5 per firm)."""
+
+    __tablename__ = "stock_locations"
+    __table_args__ = (UniqueConstraint("name", name="uq_stock_locations_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    default_purchase: Mapped[bool] = mapped_column(Boolean, default=False)
+    default_sales: Mapped[bool] = mapped_column(Boolean, default=False)
+    aliases: Mapped[list] = mapped_column(JSON, default=list)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Category(Base):
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("name", name="uq_categories_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Unit(Base):
+    __tablename__ = "units"
+    __table_args__ = (UniqueConstraint("name", name="uq_units_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(20), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class AccGroup(Base):
+    """Account group (SoulAgroNexus AccGroups). Ids 1-28 are the fixed groups: not editable, not deletable."""
+
+    __tablename__ = "acc_groups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    under_group_id: Mapped[int | None] = mapped_column(ForeignKey("acc_groups.id"))
+    affect_gross_profit: Mapped[str] = mapped_column(String(1), default="N")  # Y | N
+    nature: Mapped[str] = mapped_column(String(30), default="")  # Assets / Liabilities / Income / Expenses
+    aliases: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class AccLedger(Base):
+    """Account ledger (SoulAgroNexus AccLedgers). Ids 1-30 are fixed: not deletable."""
+
+    __tablename__ = "acc_ledgers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    name: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("acc_groups.id"), nullable=False)
+    contact: Mapped[str | None] = mapped_column(String(20))
+    gstin: Mapped[str | None] = mapped_column(String(20))
+    pan: Mapped[str | None] = mapped_column(String(10))
+    address: Mapped[str | None] = mapped_column(String(250))
+    email: Mapped[str | None] = mapped_column(String(100))
+    gst_state_code: Mapped[str | None] = mapped_column(String(2))
+    credit_limit: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    opening_balance: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    dr_cr_type: Mapped[str] = mapped_column(String(2), default="DR")  # DR | CR
+    opening_as_on: Mapped[date | None] = mapped_column(Date)
+    description: Mapped[str | None] = mapped_column(String(250))
+    bank_name: Mapped[str | None] = mapped_column(String(80))
+    account_no: Mapped[str | None] = mapped_column(String(18))
+    ifsc_code: Mapped[str | None] = mapped_column(String(11))
+    upi_id: Mapped[str | None] = mapped_column(String(80))
+    is_default_bank: Mapped[bool] = mapped_column(Boolean, default=False)
+    aliases: Mapped[list] = mapped_column(JSON, default=list)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class StockBatch(Base):
@@ -124,6 +202,7 @@ class Invoice(Base):
     vehicle: Mapped[str | None] = mapped_column(String(40))
     crop_type: Mapped[str | None] = mapped_column(String(40))
     supplier_bill_no: Mapped[str | None] = mapped_column(String(40))
+    location_id: Mapped[int | None] = mapped_column(ForeignKey("stock_locations.id"))
     cgst_total: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
     sgst_total: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
     igst_total: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
@@ -195,6 +274,7 @@ class StockMovement(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), nullable=False)
     invoice_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("invoices.id"))
     batch_id: Mapped[int | None] = mapped_column(ForeignKey("stock_batches.id"))
+    location_id: Mapped[int | None] = mapped_column(ForeignKey("stock_locations.id"))
     movement_type: Mapped[str] = mapped_column(String(20), nullable=False)
     qty_change: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
     balance_after: Mapped[float] = mapped_column(Numeric(14, 3), nullable=False)
@@ -217,3 +297,26 @@ class CommandLog(Base):
     snapshot_before: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     undone: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WhatsAppSession(Base):
+    """Which draft bill a WhatsApp number is currently talking to."""
+
+    __tablename__ = "whatsapp_sessions"
+
+    phone: Mapped[str] = mapped_column(String(20), primary_key=True)
+    invoice_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("invoices.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(150), default="")
+    password_hash: Mapped[str | None] = mapped_column(String(300))  # null for Google-only accounts
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

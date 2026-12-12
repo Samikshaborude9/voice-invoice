@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoiceBill — Product Features &amp; Build Plan</title>
+<style>
+  :root{--bg:#0a0a0b;--side:#0e0e10;--panel:#161618;--panel2:#1d1d20;--line:#2a2a2e;--text:#f2f2f3;--muted:#a1a1a8;--accent:#ff8a4c;--accent2:#ffb27a;--ok:#5ee0a0;--warn:#fbbf24;--bad:#fb7185}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header.hero{padding:60px 0 36px;background:radial-gradient(800px 380px at 85% -20%,#ff8a4c33,transparent)}
+  .pill{display:inline-block;padding:3px 12px;border:1px solid var(--line);border-radius:99px;color:var(--accent);font-size:13px;margin-bottom:14px}
+  h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0 0 14px}
+  h1 span{color:var(--accent)}
+  .lead{color:var(--muted);font-size:18px;max-width:780px}
+  nav{position:sticky;top:0;background:#0a0a0bee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:5}
+  nav .wrap{display:flex;gap:18px;overflow:auto;padding:10px 20px;white-space:nowrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px}nav a:hover{color:var(--accent)}
+  section{padding:42px 0;border-bottom:1px solid #1a1a1d}
+  h2{font-size:28px;margin:0 0 6px}h2 small{display:block;color:var(--accent);font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
+  h3{margin:26px 0 8px;font-size:18px}
+  p{margin:8px 0}.muted{color:var(--muted)}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-top:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card h4{margin:0 0 6px;font-size:16px}.card p,.card li{color:var(--muted);font-size:14.5px}
+  .card ul{margin:6px 0 0;padding-left:18px}
+  .tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:99px;margin-right:6px;border:1px solid}
+  .ok{color:var(--ok);border-color:#5ee0a055}.todo{color:var(--warn);border-color:#fbbf2455}.new{color:var(--accent);border-color:#ff8a4c66}.no{color:var(--bad);border-color:#fb718555}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14.5px;background:var(--panel);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--panel2);color:var(--muted);font-weight:600;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
+  code{background:#0c0c0e;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px;color:#ffd7bd}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin:18px 0}
+  .node{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px}
+  .node b{display:block;margin-bottom:3px}.node.hl{border-color:var(--accent)}
+  .arrow{align-self:center;color:var(--accent);font-size:20px}
+  .callout{border-left:3px solid var(--warn);background:#221c0a;padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0;color:#f6e7b4;font-size:14.5px}
+  .callout.good{border-color:var(--ok);background:#0c221a;color:#c9f5e4}
+  .phase{display:grid;grid-template-columns:96px 1fr;gap:14px;margin:14px 0}
+  .phase .n{background:var(--accent);color:#1a0d04;font-weight:800;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;padding:8px}
+  /* app mockup */
+  .app{display:grid;grid-template-columns:200px 1fr;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:16px;background:var(--bg);font-size:13px}
+  .sb{background:var(--side);border-right:1px solid var(--line);padding:12px}
+  .org{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+  .org small{display:block;color:var(--muted);font-size:11px}
+  .sb h6{margin:12px 6px 4px;color:var(--muted);font-weight:500;font-size:11px}
+  .sb div.i{padding:5px 8px;border-radius:7px;color:#d8d8dc}.sb div.i.on{background:var(--panel2);border:1px solid var(--line);color:#fff}
+  .mainp{padding:14px}
+  .top{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .search{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 10px;color:var(--muted)}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted);font-size:12px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.kpi small{color:var(--muted);font-size:10.5px;letter-spacing:.06em}
+  .kpi b{display:block;font-size:17px}
+  .ask{background:linear-gradient(120deg,var(--panel),#2a160c);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+  .fab{float:right;width:34px;height:34px;border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center}
+  @media(max-width:760px){.app{grid-template-columns:1fr}.sb{display:none}.kpis{grid-template-columns:1fr 1fr}.phase{grid-template-columns:1fr}}
+  footer{padding:30px 0 60px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="wrap">
+  <span class="pill">Product features &amp; build plan · draft 2</span>
+  <h1>A generic billing &amp; accounts app you can <span>talk to</span></h1>
+  <p class="lead">VoiceBill is a voice-first sales, purchase and accounts app for any small business (not only agro retail). It reuses the proven business logic of SoulAgroNexus, takes its look and sidebar from Rallic, and adds a voice agent that performs every action you can do by clicking.</p>
+</div></header>
+
+<nav><div class="wrap">
+  <a href="#decisions">Decisions</a><a href="#have">What we have</a><a href="#port">From SoulAgro</a><a href="#arch">Architecture</a>
+  <a href="#sidebar">Sidebar &amp; screens</a><a href="#dash">Dashboard</a><a href="#agent">Voice agent</a><a href="#auth">Login</a><a href="#phases">Phases</a><a href="#risks">Open questions</a>
+</div></nav>
+
+<section id="decisions"><div class="wrap">
+  <h2><small>1 · Decisions so far</small>What we agreed</h2>
+  <div class="grid">
+    <div class="card"><h4><span class="tag ok">decided</span>Generic product</h4><p>Not agro-only. No crop master, plot, consultation, or fertilizer / pesticide licence logic. Industry-specific extras can be optional add-ons later.</p></div>
+    <div class="card"><h4><span class="tag ok">decided</span>Copy logic, not call the API</h4><p>VoiceBill stays one app with its own database. We <b>port</b> SoulAgro's masters (party, ledger, account group, product, tax, units, locations) and its sales / purchase rules into it.</p></div>
+    <div class="card"><h4><span class="tag ok">decided</span>Rallic for UI and sidebar</h4><p>Layout, sidebar groups, dashboard and the "Ask anything" panel follow Rallic. SoulAgro's screens are used only for field lists and rules, not for look.</p></div>
+    <div class="card"><h4><span class="tag ok">decided</span>Login</h4><p>Own sign up and sign in (email + password) with OAuth (Google first). Already built. SoulAgro's customer-code login is not used.</p></div>
+    <div class="card"><h4><span class="tag new">core</span>Voice agent</h4><p>The main feature. It performs the actions the app already has, from the web, from a floating assistant, and from WhatsApp.</p></div>
+  </div>
+</div></section>
+
+<section id="have"><div class="wrap">
+  <h2><small>2 · VoiceBill today</small>What already works</h2>
+  <div class="grid">
+    <div class="card"><h4><span class="tag ok">built</span>Sales &amp; purchase by voice</h4><ul><li>Hindi, Marathi, English and mixed speech</li><li>Customer / supplier, items, qty, rate, GST, discount, free qty</li><li>Batch / expiry, stock check, payment modes, freight, round-off</li><li>Clarifying questions, undo, "Yes / Haan / Ho" before save</li></ul></div>
+    <div class="card"><h4><span class="tag ok">built</span>Returns</h4><ul><li>Sales and purchase returns from a saved bill</li><li>Cancel draft</li></ul></div>
+    <div class="card"><h4><span class="tag ok">built</span>Masters</h4><ul><li>Products, customers, suppliers, locations, categories, units</li><li>Opening stock, account groups, ledgers</li><li>Add / edit / delete by UI and by voice</li></ul></div>
+    <div class="card"><h4><span class="tag ok">built</span>Channels &amp; accounts</h4><ul><li>Web mic and typed commands</li><li>WhatsApp text / voice note (needs Meta keys)</li><li>Sign up, sign in, Google OAuth</li></ul></div>
+    <div class="card"><h4><span class="tag todo">missing</span>To build</h4><ul><li>Dashboard, search, notifications, new sidebar UI</li><li>Receipts / payments, journals, general ledger, reports</li><li>Quotes, sales orders, purchase orders, credit / debit notes (returns exist)</li><li>Per-business data separation and roles</li></ul></div>
+  </div>
+</div></section>
+
+<section id="port"><div class="wrap">
+  <h2><small>3 · Taking SoulAgroNexus logic</small>What we copy, what we leave</h2>
+  <p>SoulAgro's rules live in <code>nest_api</code> (services and repositories, many ported from SQL Server stored procedures). We read those and re-implement them in VoiceBill's Python / Postgres code, with tests, so behaviour matches.</p>
+  <table>
+    <tr><th>Area</th><th>Copy from SoulAgro</th><th>Leave out</th></tr>
+    <tr><td>Party master</td><td>Customer and supplier in one master (type C / S), GSTIN, state, credit limit, opening balance Dr/Cr, linked ledger</td><td>Sathi / consultation links</td></tr>
+    <tr><td>Accounts masters</td><td>Account groups (28 fixed + custom), ledgers, party ↔ ledger link, fixed ledgers (cash, bank, sales, purchase, tax)</td><td>Firm-specific legacy ledgers</td></tr>
+    <tr><td>Item masters</td><td>Product, category, unit and unit conversion, tax group (GST slabs, HSN), stock location, opening stock</td><td><b>Crop</b>, plot, manufacturer licences, fertilizer / pesticide / seed licence fields</td></tr>
+    <tr><td>Sales</td><td>Bill numbering, rate types, tax inclusive / exclusive, CGST / SGST / IGST split by state, discount, other charges, round-off, cash / bank / credit split, stock out, ledger voucher on save, cancel rules</td><td>Crop type, agro-specific print notes</td></tr>
+    <tr><td>Purchase</td><td>Supplier bill no., stock in, rate history, payment voucher when paid, cancel guard when stock was used</td><td>OCR from PDF (maybe later)</td></tr>
+    <tr><td>Returns and notes</td><td>Sales return (credit note), purchase return (debit note), original-bill rules</td><td></td></tr>
+    <tr><td>Vouchers</td><td>Receipt, payment, journal; outstanding and ageing per party</td><td>Damage / expiry vouchers (optional later)</td></tr>
+    <tr><td>Guards</td><td>Delete blocked when a record is used; audit entries on every write</td><td></td></tr>
+  </table>
+  <div class="callout"><b>Honest caveat:</b> this is a port, not a copy-paste. SoulAgro is NestJS + Prisma + SQL Server; VoiceBill is FastAPI + SQLAlchemy + Postgres. Each module needs its rules read from SoulAgro's code, rebuilt, and checked against known SoulAgro outputs (same bill in, same totals out).</div>
+</div></section>
+
+<section id="arch"><div class="wrap">
+  <h2><small>4 · Architecture</small>One app, voice on top</h2>
+  <div class="flow">
+    <div class="node"><b>Channels</b>Web · floating assistant · typed · WhatsApp text / voice</div><div class="arrow">→</div>
+    <div class="node hl"><b>Voice agent</b>Speech-to-text, normalizer, rules + LLM parser, clarify, confirm, undo</div><div class="arrow">→</div>
+    <div class="node hl"><b>Business services</b>Sales, purchase, returns, vouchers, masters (ported SoulAgro rules)</div><div class="arrow">→</div>
+    <div class="node"><b>Postgres (Neon)</b>Per-business data, audit, ledgers, stock</div>
+  </div>
+  <div class="grid">
+    <div class="card"><h4>Key rule</h4><p>The UI forms and the voice agent call the <b>same services</b>. A bill made by voice, by form, or on WhatsApp goes through identical validation and posting.</p></div>
+    <div class="card"><h4>Multi-business</h4><p>Add a <code>business_id</code> to every table and filter by it. The org switcher at the top of the sidebar (as in Rallic) picks the business. Needed before real customers.</p></div>
+    <div class="card"><h4>Accounting core</h4><p>Every saved sale, purchase, receipt, payment and return posts balanced ledger entries. General ledger, ageing and P&amp;L are read from those entries.</p></div>
+    <div class="card"><h4>Stack</h4><p>Keep React + Vite + Tailwind + shadcn on the front, FastAPI on the back. Rebuild the shell (sidebar, top bar, dashboard) in Rallic style.</p></div>
+  </div>
+</div></section>
+
+<section id="sidebar"><div class="wrap">
+  <h2><small>5 · Sidebar &amp; screens (Rallic-style)</small>Same structure, our scope</h2>
+  <p>Rallic's sidebar is grouped by headings (Overview, Sales, Purchases, Banking, Accounting, Reports and tax, Management), with a business switcher on top and the user at the bottom. We keep that shape and keep only what a generic small business needs.</p>
+
+  <div class="app">
+    <div class="sb">
+      <div class="org"><small>Owner</small>My Trading Co ⇅</div>
+      <h6>Overview</h6><div class="i on">▦ Dashboard</div>
+      <h6>Sales</h6><div class="i">Customers</div><div class="i">Invoices</div><div class="i">Quotes</div><div class="i">Sales orders</div><div class="i">Credit notes</div>
+      <h6>Purchases</h6><div class="i">Suppliers</div><div class="i">Bills</div><div class="i">Purchase orders</div><div class="i">Debit notes</div>
+      <h6>Banking</h6><div class="i">Receipts &amp; payments</div>
+      <h6>Accounting</h6><div class="i">Journals</div><div class="i">General ledger</div><div class="i">Ledgers</div><div class="i">Account groups</div><div class="i">Items &amp; stock</div>
+      <h6>Reports</h6><div class="i">Reports</div>
+      <h6>Management</h6><div class="i">People &amp; roles</div><div class="i">Connections</div>
+    </div>
+    <div class="mainp">
+      <div class="top"><div class="chip">☰ Dashboard</div><div class="search">🔍 Search… ⌘K</div><div class="chip">Support</div><div class="chip">🔔</div><div class="chip">◐</div></div>
+      <b style="font-size:18px">Welcome back, Samiksha</b><div class="muted">My Trading Co</div>
+      <div class="kpis"><div class="kpi"><small>REVENUE</small><b>₹0.00</b></div><div class="kpi"><small>EXPENSES</small><b>₹0.00</b></div><div class="kpi"><small>PROFIT</small><b>₹0.00</b></div><div class="kpi"><small>NEW CUSTOMERS</small><b>0</b></div></div>
+      <div class="ask"><b>Ask anything</b><div class="muted">Who owes us the most money? · Which invoices are overdue?</div></div>
+      <div class="fab">🎙️</div><div style="clear:both"></div>
+    </div>
+  </div>
+
+  <h3>Rallic item → our item</h3>
+  <table>
+    <tr><th>Rallic sidebar item</th><th>VoiceBill</th><th>Phase</th></tr>
+    <tr><td>Dashboard</td><td>Dashboard (section 6)</td><td><span class="tag new">1</span></td></tr>
+    <tr><td>Customers · Vendors</td><td>Customers · Suppliers (one party master, ported)</td><td><span class="tag new">1</span></td></tr>
+    <tr><td>Invoices</td><td>Invoices (sales bills, by voice or form)</td><td><span class="tag new">1</span></td></tr>
+    <tr><td>Expenses and bills</td><td>Bills (purchase bills) and expenses</td><td><span class="tag new">1</span></td></tr>
+    <tr><td>Credit notes · Debit notes</td><td>Sales and purchase returns (exist today, move into this sidebar)</td><td><span class="tag new">2</span></td></tr>
+    <tr><td>Quotes · Sales orders · Purchase orders</td><td>Same, convertible into an invoice / bill</td><td><span class="tag todo">2–3</span></td></tr>
+    <tr><td>Banking</td><td>Receipts and payments, cash / bank balance (statement import later)</td><td><span class="tag todo">2</span></td></tr>
+    <tr><td>Manual journals · General ledger · Chart of accounts</td><td>Journals · General ledger · Ledgers and Account groups (ported)</td><td><span class="tag todo">2</span></td></tr>
+    <tr><td>Items and services</td><td>Items &amp; stock (products, units, tax, locations, opening stock)</td><td><span class="tag new">1</span></td></tr>
+    <tr><td>Reports · CFO dashboard · Month end</td><td>Reports (sales, purchase, stock, ageing, P&amp;L, GST summary). CFO view and month-end later.</td><td><span class="tag todo">3–4</span></td></tr>
+    <tr><td>People · Roles</td><td>Team members and roles (owner, staff)</td><td><span class="tag todo">3</span></td></tr>
+    <tr><td>Connections</td><td>WhatsApp, Google login, (later) payment gateway</td><td><span class="tag todo">3</span></td></tr>
+    <tr><td>Recurring · Contracts · Fixed assets · Deferred expenses · Revenue · Founder toolkit · Credit cards</td><td><span class="tag no">not now</span> Recurring invoices maybe later; the rest are out of scope for a generic billing app</td><td>—</td></tr>
+  </table>
+  <p class="muted">Rallic's wallet "Balance / Add money" in the top bar is for its paid add-ons. We have no wallet; that slot can show cash-in-hand or the current business instead.</p>
+</div></section>
+
+<section id="dash"><div class="wrap">
+  <h2><small>6 · Dashboard</small>First screen after login</h2>
+  <div class="grid">
+    <div class="card"><h4>Finish setting up</h4><p>Checklist like Rallic: business name and address, add first customer, add first item, raise first invoice, connect WhatsApp. Each row has a button; it disappears when done. Every step can also be done by voice.</p></div>
+    <div class="card"><h4>KPI row</h4><p>Revenue, Expenses, Profit, New customers. Each shows the month to date, year to date, and change versus the same days last month. A footnote states the basis (accrual) and the dates.</p></div>
+    <div class="card"><h4>Ask anything</h4><p>Question box with tappable suggestions: "Who owes us the most money?", "Which invoices are overdue?", "How much cash do we have?". Answers come from the business's own ledgers and are also spoken.</p></div>
+    <div class="card"><h4>Sales and Purchases cards</h4><p>Two panels of shortcut tiles, each with an icon, a name and a one-line meaning (for example "Customers: everyone you bill"). They open the matching screen.</p></div>
+  </div>
+  <h3>Visual style (from the Rallic screenshots)</h3>
+  <ul class="muted">
+    <li>Dark, near-black background with slightly lighter rounded panels and thin borders; a light theme toggle in the top bar</li>
+    <li>Small uppercase labels for section titles; large friendly headings; plain-language descriptions</li>
+    <li>One warm orange-to-coral glow as the accent (used on the Ask panel), white pill buttons for primary actions, outlined buttons for the rest</li>
+    <li>Persistent top bar: sidebar toggle, page title, search with <code>⌘K</code>, support, notifications, theme</li>
+    <li>A round floating assistant button at the bottom-right of every screen</li>
+  </ul>
+</div></section>
+
+<section id="agent"><div class="wrap">
+  <h2><small>7 · The voice agent</small>Where it lives and what it does</h2>
+  <div class="grid">
+    <div class="card"><h4>Floating assistant</h4><p>The round button (bottom-right, like Rallic's) opens a panel on any screen. Say or type a command; the agent acts on the open screen or opens the right one. Replaces the old single "voice" page.</p></div>
+    <div class="card"><h4>Ask anything + commands</h4><p>One input handles both questions ("Rahul ka kitna baaki hai?") and actions ("Rahul ke liye bill banao"). The agent decides which.</p></div>
+    <div class="card"><h4>Live bill beside it</h4><p>When it builds a bill, the Invoices screen opens with the draft updating line by line. Ambiguity becomes a short question; save needs an explicit yes.</p></div>
+    <div class="card"><h4>WhatsApp</h4><p>Same agent over WhatsApp text and voice notes, tied to the user's account. Later: dues reminders and invoice sending.</p></div>
+  </div>
+  <h3>Actions the agent can perform</h3>
+  <table>
+    <tr><th>Area</th><th>Examples</th><th>Status</th></tr>
+    <tr><td>Sales / purchase</td><td>Create bill, add / change / remove items, GST, discount, freight, payment mode, save, cancel, undo</td><td><span class="tag ok">built</span></td></tr>
+    <tr><td>Returns</td><td>"Bill 120 ka return banao"</td><td><span class="tag ok">built</span></td></tr>
+    <tr><td>Masters</td><td>Add / edit / delete customer, supplier, product, ledger, group, location</td><td><span class="tag ok">built</span></td></tr>
+    <tr><td>Receipts and payments</td><td>"Rahul se 5000 mile, UPI"</td><td><span class="tag todo">phase 2</span></td></tr>
+    <tr><td>Questions</td><td>Dues, overdue invoices, today's sales, stock of an item, cash balance</td><td><span class="tag todo">phase 2</span></td></tr>
+    <tr><td>Navigation</td><td>"Open general ledger", "show unpaid invoices"</td><td><span class="tag todo">phase 2</span></td></tr>
+    <tr><td>Sharing</td><td>"Invoice WhatsApp karo"</td><td><span class="tag todo">phase 3</span></td></tr>
+  </table>
+  <p class="muted">Safety rules stay: every write is read back and confirmed; money and delete actions never run on a low-confidence transcript; every change is audited.</p>
+</div></section>
+
+<section id="auth"><div class="wrap">
+  <h2><small>8 · Login</small>Sign up, sign in, OAuth</h2>
+  <div class="grid">
+    <div class="card"><h4><span class="tag ok">built</span>Email + password</h4><p>Sign up and sign in pages, hashed passwords, token session, lockout after repeated failures.</p></div>
+    <div class="card"><h4><span class="tag ok">built</span>Google OAuth</h4><p>"Continue with Google" once <code>GOOGLE_CLIENT_ID</code> is set.</p></div>
+    <div class="card"><h4><span class="tag todo">next</span>Onboarding</h4><p>First sign-up creates a business (name, address, GSTIN) and makes the user its owner; then the "Finish setting up" checklist.</p></div>
+    <div class="card"><h4><span class="tag todo">next</span>Teams</h4><p>Invite staff by email, roles owner / staff, business switcher. Optional: Microsoft or Apple OAuth, password reset by email.</p></div>
+  </div>
+</div></section>
+
+<section id="phases"><div class="wrap">
+  <h2><small>9 · Delivery plan</small>Phases</h2>
+  <div class="phase"><div class="n">Phase 1<br>3–4 wk</div><div><b>New shell + onboarding + core masters.</b> Rallic-style sidebar, top bar, ⌘K search, dashboard (checklist, KPIs, Ask panel), business onboarding and <code>business_id</code> separation, floating voice assistant, Customers / Suppliers / Items &amp; stock / Invoices / Bills moved into the new layout. Remove agro-only fields.</div></div>
+  <div class="phase"><div class="n">Phase 2<br>3–4 wk</div><div><b>Accounts.</b> Port ledger, account group and voucher logic: receipts and payments, journals, general ledger, ageing, post every bill to the ledger, credit / debit notes in the sidebar, quotes and orders. Voice questions about dues and balances.</div></div>
+  <div class="phase"><div class="n">Phase 3<br>2–3 wk</div><div><b>Reports, team, WhatsApp.</b> Reports (sales, purchase, stock, P&amp;L, GST summary), people and roles, WhatsApp linked to accounts, invoice PDF and WhatsApp send, dues reminders.</div></div>
+  <div class="phase"><div class="n">Phase 4<br>later</div><div><b>Extras.</b> Bank statement import, recurring invoices, month-end checklist, payment links, server-side speech-to-text for Marathi, optional industry add-ons.</div></div>
+</div></section>
+
+<section id="risks"><div class="wrap">
+  <h2><small>10 · Risks and open questions</small>What could change this plan</h2>
+  <div class="grid">
+    <div class="card"><h4><span class="tag todo">risk</span>Port accuracy</h4><p>GST, rounding and ledger posting must match SoulAgro. Plan side-by-side tests with real sample bills.</p></div>
+    <div class="card"><h4><span class="tag todo">risk</span>Scope</h4><p>Rallic is a full accounting suite. Phases keep us to billing, masters and basic accounts first.</p></div>
+    <div class="card"><h4><span class="tag todo">risk</span>Data separation</h4><p><code>business_id</code> must be added everywhere at once, or one business could see another's data.</p></div>
+    <div class="card"><h4><span class="tag todo">risk</span>Speech accuracy</h4><p>Browser speech varies for Marathi and noisy shops; server-side transcription may be needed.</p></div>
+  </div>
+  <h3>Questions for you</h3>
+  <table>
+    <tr><th>#</th><th>Question</th></tr>
+    <tr><td>1</td><td>Phase 1 target user: a small shop counter (fast billing) or an office accountant (full accounts)? It changes how much of the sidebar is visible by default.</td></tr>
+    <tr><td>2</td><td>Keep batch / expiry and free-quantity schemes in the generic product, or hide them behind a setting?</td></tr>
+    <tr><td>3</td><td>Dark theme by default like Rallic, or light by default with dark as an option?</td></tr>
+    <tr><td>4</td><td>Product name and logo: keep "VoiceBill"?</td></tr>
+    <tr><td>5</td><td>Do you want the existing SoulAgro data importable (parties, items, opening balances) so a SoulAgro customer can move over?</td></tr>
+  </table>
+</div></section>
+
+<footer><div class="wrap">Draft 2 · sources: VoiceBill backend and frontend, SoulAgroNexus <code>nest_api</code> and UI folder structure, three Rallic dashboard screenshots and its public page. Rallic names are used only as design inspiration.</div></footer>
+</body>
+</html>

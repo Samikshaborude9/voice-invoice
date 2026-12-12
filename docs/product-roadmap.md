@@ -19,11 +19,16 @@ Legend: `[x]` done · `[ ]` to do. Items marked *(gap)* were not in the original
 - [ ] *(gap)* Tighten CORS and `allow_credentials` for production origins
 
 ### 2.2 Catalog management
-- [ ] Add / edit / deactivate products in the UI (the Catalog tab is currently read-only)
-- [ ] Add / edit / deactivate customers and suppliers in the UI
-- [ ] Add products and parties by voice
-- [ ] Opening-stock entry and manual stock adjustment (writes `stock_movements`)
-- [ ] CSV import for the product and party lists
+- [x] Add / edit / deactivate / delete products in the UI (Masters tab)
+- [x] Add / edit / deactivate / delete customers and suppliers in the UI
+- [x] Stock locations (godowns): max 5, default for sales / purchase, per-location stock, chosen on every bill (rules from SoulAgroNexus)
+- [x] Categories and units as masters; a new category / unit spoken while adding a product is created on the way
+- [x] Add / update / delete / deactivate every master by voice, always read back and saved only after "yes"
+- [x] Opening-stock entry (voice + `POST /stock/opening`) and manual adjustment (`POST /stock/adjust`, writes `stock_movements`)
+- [x] Account groups (28 fixed + custom, parent / nature / gross-profit flag) and ledgers (bank, PAN, GSTIN, opening balance Dr/Cr) in Masters, UI + voice
+- [ ] Post sales / purchase / payments to ledgers (vouchers): ledgers are masters only for now
+- [ ] Manual stock-adjustment screen in the UI (the API exists)
+- [ ] CSV import for the product and party lists (SoulAgroNexus has `*-bulk-upload`)
 
 ### 2.3 Billing features
 - [ ] Payments and credit (udhaar) per customer: amount received, balance due, ledger

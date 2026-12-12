@@ -17,12 +17,31 @@ class Settings(BaseSettings):
     # Shared secret (header X-API-Key). Empty = auth disabled (local dev).
     api_key: str = ""
 
+    # Login (email + password, Google). JWT_SECRET must be a long random string in production:
+    #   python -c "import secrets; print(secrets.token_urlsafe(48))"
+    jwt_secret: str = ""
+    jwt_expire_minutes: int = 60 * 24 * 7
+    google_client_id: str = ""  # OAuth "Web application" client id; empty => Google sign-in disabled
+    allow_signup: bool = True
+    # True => every data route needs a login token (the shared API_KEY alone no longer opens the API).
+    require_login: bool = False
+
     # Azure OpenAI — used for complex sentences. Empty key => rules-only parser.
     azure_openai_endpoint: str = ""
     azure_openai_api_key: str = ""
     azure_openai_deployment: str = ""
     azure_openai_api_version: str = "2025-01-01-preview"
     azure_openai_timeout_seconds: int = 30
+    # Azure deployment of a speech-to-text model (whisper / gpt-4o-transcribe) for WhatsApp voice notes.
+    azure_openai_transcribe_deployment: str = ""
+
+    # WhatsApp Cloud API (Meta). Empty access token => WhatsApp integration disabled.
+    whatsapp_verify_token: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_app_secret: str = ""  # verifies X-Hub-Signature-256 on incoming webhooks
+    whatsapp_allowed_numbers: str = ""  # comma-separated digits (e.g. 919876543210); empty = anyone
+    whatsapp_graph_version: str = "v21.0"
 
     @field_validator("database_url", mode="before")
     @classmethod
@@ -36,7 +55,7 @@ class Settings(BaseSettings):
         return url
 
     @field_validator(
-        "api_key", "azure_openai_api_key", "azure_openai_deployment", "azure_openai_api_version", mode="before"
+        "api_key", "jwt_secret", "google_client_id", "azure_openai_api_key", "azure_openai_deployment", "azure_openai_api_version", mode="before"
     )
     @classmethod
     def normalize_optional_string(cls, value: object) -> str:
@@ -58,6 +77,14 @@ class Settings(BaseSettings):
     @property
     def azure_openai_configured(self) -> bool:
         return bool(self.azure_openai_api_key and self.azure_openai_endpoint and self.azure_openai_deployment)
+
+    @property
+    def whatsapp_configured(self) -> bool:
+        return bool(self.whatsapp_access_token and self.whatsapp_phone_number_id)
+
+    @property
+    def whatsapp_allowed_list(self) -> set[str]:
+        return {"".join(c for c in n if c.isdigit()) for n in self.whatsapp_allowed_numbers.split(",") if n.strip()}
 
     @property
     def is_sqlite(self) -> bool:

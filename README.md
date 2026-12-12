@@ -5,7 +5,7 @@ customers, products, quantity, rate, GST, discount and freight, checks them agai
 short question when something is unclear, and saves only after an explicit **Yes / Haan / Ho**.
 
 ```
-frontend/   React + Vite + Tailwind v4 + shadcn/ui   (mic, live invoice, saved bills, catalog)
+frontend/   React + Vite + Tailwind v4 + shadcn/ui   (mic, live invoice, saved bills, stock, masters)
 backend/    FastAPI + SQLAlchemy                      (voice engine, billing, stock)
             └── db/schema.sql, db/seed.sql            Neon Postgres tables + sample data
 docs/       prd.md · product-roadmap.md · design.md
@@ -76,14 +76,43 @@ mic → browser SpeechRecognition → POST /invoices/{id}/voice
 ## 5. Tests
 
 ```bash
-cd backend && pytest -q      # 36 tests: voice flow, Hindi/Marathi/Devanagari, undo, batches/FEFO, tax split, payments, returns, LLM fallback
+cd backend && pytest -q      # 63 tests: voice flow, Hindi/Marathi/Devanagari, undo, batches/FEFO, tax split, payments, returns, LLM fallback
 ```
 
 ## Known limits (prototype)
 
 * Browser speech recognition has no true auto-detect: **Auto detect** listens in Hindi+English; pick **Marathi** to speak Marathi.
 * Speech needs an internet connection and Chrome/Edge. Marathi voice replies use a Hindi voice if no Marathi voice is installed.
-* One shared API key (`API_KEY`), no user accounts or multi-shop separation yet.
+* Email/Google login exists, but all users share one data set (no per-shop separation yet). Set `REQUIRE_LOGIN`, `JWT_SECRET` and `API_KEY` before exposing the API.
+
+## Three ways to enter the same thing
+
+Every master and every bill line can be entered by **voice**, by **typing a command**, or with a **form**. They all run the same rules (stock, FEFO batches, GST, validation) and can be mixed on one bill; Undo works for all of them.
+
+* Masters tab: **Add product / customer / supplier / stock location / category / unit** buttons, plus edit, deactivate and delete on every row.
+* Bill screen: **Add item** (product search, qty, rate, discount, GST, free qty; purchase adds batch, expiry, MRP, scheme), edit and remove buttons on each line, a quick **add customer / supplier** button next to the party picker, **New** product from inside the item form, and **Freight, discount & payment** (freight, postage, bill discount, cash / bank / credit split, supplier bill no.).
+
+## Masters by voice (modelled on SoulAgroNexus master-data)
+
+Customers, suppliers, products, stock locations, categories, units and opening stock can be added, changed and removed from the **Masters** tab or by speaking. Every spoken master command is read back and saved only after you say yes.
+
+* `New customer Ramesh Patil phone 9876543210 city Pune credit limit 20000`
+* `Add supplier Sharma Traders GSTIN 27ABCDE1234F1Z5`
+* `New product Urea 45kg category fertilizer unit bag GST 5 percent sale price 270 purchase price 250 opening stock 100`
+* `Add stock location Godown 2` (max 5; the first one is the default for sales and purchase)
+* `Opening stock Urea 45kg 50 bag batch B1 expiry 12/2027 location Godown 2`
+* `Update customer Ramesh phone 9999999999`, `Delete customer Ramesh`, `Deactivate product Urea`
+* Bill header: `Location Godown 2` takes the bill's stock from that location (only while the bill has no items).
+
+Accounts masters (SoulAgroNexus AccGroups / AccLedgers), also by voice:
+
+* `New account group Misc Expenses under indirect expenses nature expenses`
+* `New ledger Shop Rent group indirect expenses opening balance 5000 dr`
+* `New ledger HDFC group bank accounts account number 123456789012 IFSC HDFC0001234`
+* `Update ledger Shop Rent pan ABCDE1234F`, `Delete ledger Shop Rent`, `Delete group Misc Expenses`
+* Groups 1-28 are fixed (cannot be edited or deleted) and ledgers 1-30 cannot be deleted. A group cannot be deleted while it has ledgers or child groups, cannot move under its own child, and names are unique. Bank ledgers (groups 7 / 8) need a 9-18 digit account number and a valid IFSC; PAN, GSTIN, mobile and UPI are validated. Groups 5, 6, 7, 8, 11, 25 and 26 keep SoulAgroNexus' ids; the other fixed groups are a standard chart of accounts (see `db/migrations/004_acc_group_ledger.sql`).
+
+Same guards as SoulAgroNexus: duplicate names, GSTIN / mobile format, no delete of a party or product used in saved bills (deactivate instead), no delete of a stock location, category or unit that is still in use. Existing databases: `python scripts/init_db.py` applies `db/migrations/003_masters_locations.sql`.
 
 ## Sales & purchase rules (modelled on SoulAgroNexus)
 
@@ -93,7 +122,7 @@ cd backend && pytest -q      # 36 tests: voice flow, Hindi/Marathi/Devanagari, u
 * **Bill extras:** freight, postage, bill discount, narration, round off (automatic to the rupee, or `round off 0.45`).
 * **Payment:** `Cash 500, bank UPI 300, baki udhaar` splits cash / bank / credit. Credit sales are checked against the customer's credit limit (outstanding + this bill). Cash + bank + credit must equal the total.
 * **Returns:** `SB/26-27/0001 return karo` (or *Saved bills → Return items*) creates a return pre-filled from the bill. Sales returns put stock back into the original batch; purchase returns take it out (refused if that batch was already sold). Returns count against the party's balance.
-* **Out of scope for now:** editing/cancelling saved bills, challans/quotations, PDF printing, ledger vouchers.
+* **Out of scope for now:** editing/cancelling saved bills, challans/quotations, ledger vouchers. Saved bills can be printed to PDF and shared on WhatsApp from the bill screen. Browsers without the Web Speech API record audio and use server-side transcription (`POST /api/v1/transcribe`).
 
-Ports: UI `http://localhost:5180`, API `http://localhost:8010`.
+Ports: with `docker compose up`, UI `http://localhost:3000` and API `http://localhost:8000`; dev servers use 5180 and 8010.
 Database changes live in `backend/db/migrations/` and are applied by `python scripts/init_db.py` (additive; `--reset` is the only destructive option and asks first).

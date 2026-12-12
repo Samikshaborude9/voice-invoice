@@ -1,14 +1,19 @@
-import { FileText, FilePlus2, Save, Trash2, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import { FileText, FilePlus2, MessageCircle, Pencil, Plus, Printer, ReceiptText, Save, Trash2, Undo2, UserPlus, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ChargesFormDialog } from '@/components/ChargesForm'
+import { ItemFormDialog } from '@/components/ItemForm'
+import { MasterFormDialog, type MasterKind } from '@/components/MasterForm'
 import { PaymentCard } from '@/components/PaymentCard'
 import { cn } from '@/lib/utils'
 import { money, pct, qty } from '@/lib/format'
+import { printBill, whatsappLink } from '@/lib/shareBill'
 import type { api } from '@/lib/api'
-import type { Invoice, InvoiceItem, Party, RateType, TaxType } from '@/lib/types'
+import type { Invoice, InvoiceItem, ItemInput, Party, Product, RateType, StockLocation, TaxType, VoiceReply } from '@/lib/types'
 
 type PatchBody = Parameters<typeof api.patchInvoice>[1]
 
@@ -26,22 +31,33 @@ const expText = (d: string | null) => (!d || d.startsWith('2099') ? '' : `exp ${
 interface Props {
   invoice: Invoice
   parties: Party[]
+  locations: StockLocation[]
+  products: Product[]
   busy: boolean
   onPatch: (body: PatchBody) => void
   onCommand: (text: string) => void
   onNew: () => void
+  /** itemId = null adds a line, otherwise edits that line. Resolves to the server reply. */
+  onSaveItem: (itemId: string | null, body: ItemInput) => Promise<VoiceReply | null>
+  onRemoveItem: (itemId: string) => void
+  /** A master was added from this screen: reload the lists. */
+  onMasterAdded: () => void
 }
 
-export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onNew }: Props) {
+export function InvoicePreview({ invoice, parties, locations, products, busy, onPatch, onCommand, onNew, onSaveItem, onRemoveItem, onMasterAdded }: Props) {
+  const [itemForm, setItemForm] = useState<{ item?: InvoiceItem } | null>(null)
+  const [quick, setQuick] = useState<{ kind: MasterKind; name?: string } | null>(null)
+  const [charges, setCharges] = useState(false)
   const isReturn = invoice.bill_type.endsWith('_RETURN')
   const sales = invoice.bill_type.startsWith('SALES')
   const candidates = parties.filter((p) => p.party_type === (sales ? 'CUSTOMER' : 'SUPPLIER'))
   const locked = invoice.status !== 'DRAFT'
+  const billParty = parties.find((p) => p.id === invoice.party_id)
   const editable = !locked && !isReturn
 
   return (
-    <Card className="soft-shadow rounded-2xl">
-      <CardHeader className="gap-3 border-b bg-gradient-to-b from-accent/60 to-transparent pb-4">
+    <Card className="soft-shadow rounded-2xl py-0">
+      <CardHeader className="gap-3 border-b bg-gradient-to-b from-accent/60 to-transparent pb-5 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-lg">
             <FileText className="h-5 w-5 text-primary" />
@@ -73,7 +89,41 @@ export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onN
               ))}
             </SelectContent>
           </Select>
+          {editable && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-10 w-10 shrink-0"
+              aria-label={sales ? 'Add new customer' : 'Add new supplier'}
+              title={sales ? 'Add new customer' : 'Add new supplier'}
+              onClick={() => setQuick({ kind: sales ? 'customers' : 'suppliers' })}
+            >
+              <UserPlus />
+            </Button>
+          )}
         </div>
+
+        {locations.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="w-20 shrink-0 text-sm text-muted-foreground">Stock at</span>
+            <Select
+              value={invoice.location_id ? String(invoice.location_id) : ''}
+              onValueChange={(v) => onPatch({ location_id: Number(v) })}
+              disabled={!editable || busy || invoice.items.length > 0}
+            >
+              <SelectTrigger className="h-10 w-full max-w-sm" aria-label="Stock location">
+                <SelectValue placeholder="Choose stock location" />
+              </SelectTrigger>
+              <SelectContent>
+                {locations.map((l) => (
+                  <SelectItem key={l.id} value={String(l.id)}>
+                    {l.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         {!isReturn && (
           <div className="flex flex-wrap items-center gap-2">
@@ -116,10 +166,10 @@ export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onN
               <FileText className="h-8 w-8" />
             </span>
             <p className="font-medium text-foreground">No items yet</p>
-            <p className="max-w-xs text-sm">Say something like “Nexa 5kg 2 packet” and it will appear here.</p>
+            <p className="max-w-xs text-sm">Say something like “Nexa 5kg 2 packet”, or use Add item.</p>
             {editable && (
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => onCommand('Nexa 5kg 2 packet')}>
-                Try “Nexa 5kg 2 packet”
+              <Button disabled={busy} onClick={() => setItemForm({})}>
+                <Plus /> Add item
               </Button>
             )}
           </div>
@@ -136,6 +186,7 @@ export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onN
                     <TableHead className="text-right">Disc.</TableHead>
                     <TableHead className="text-right">GST</TableHead>
                     <TableHead className="text-right">Total</TableHead>
+                    {!locked && <TableHead className="w-20" />}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -157,6 +208,11 @@ export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onN
                         <TableCell className="text-right tabular-nums">{pct(item.discount_pct + item.scheme_pct)}</TableCell>
                         <TableCell className="text-right tabular-nums">{pct(invoice.tax_type === 'N' ? 0 : item.gst_rate)}</TableCell>
                         <TableCell className="text-right font-semibold tabular-nums">{money(item.line_total)}</TableCell>
+                        {!locked && (
+                          <TableCell>
+                            <LineActions item={item} busy={busy} onEdit={() => setItemForm({ item })} onRemove={() => onRemoveItem(item.id)} />
+                          </TableCell>
+                        )}
                       </TableRow>
                     )
                   })}
@@ -171,21 +227,48 @@ export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onN
                   item={item}
                   taxType={invoice.tax_type}
                   hot={item.id === invoice.highlight_line_id}
+                  actions={!locked ? <LineActions item={item} busy={busy} onEdit={() => setItemForm({ item })} onRemove={() => onRemoveItem(item.id)} /> : null}
                 />
               ))}
             </ul>
           </>
         )}
 
+        {editable && invoice.items.length > 0 && (
+          <div className="flex flex-wrap gap-2 border-t px-4 py-3">
+            <Button variant="outline" disabled={busy} onClick={() => setItemForm({})}>
+              <Plus /> Add item
+            </Button>
+          </div>
+        )}
         <Totals invoice={invoice} />
+        {!locked && (
+          <div className="flex justify-end border-t px-4 py-2">
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setCharges(true)}>
+              <ReceiptText /> {isReturn ? 'Note' : 'Freight, discount & payment'}
+            </Button>
+          </div>
+        )}
         {!isReturn && <PaymentCard invoice={invoice} busy={busy || locked} onPatch={onPatch} />}
 
         <div className="flex flex-wrap gap-2 border-t bg-muted/20 p-4">
           {locked ? (
-            <Button className="h-11 flex-1" onClick={onNew}>
-              <FilePlus2 className="mr-2 h-4 w-4" />
-              Start new bill
-            </Button>
+            <>
+              <Button variant="outline" className="h-11" onClick={() => void printBill(invoice, billParty)}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print / PDF
+              </Button>
+              <Button variant="outline" className="h-11 text-emerald-700" asChild>
+                <a href={whatsappLink(invoice, billParty)} target="_blank" rel="noreferrer">
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  WhatsApp
+                </a>
+              </Button>
+              <Button className="h-11 flex-1" onClick={onNew}>
+                <FilePlus2 className="mr-2 h-4 w-4" />
+                Start new bill
+              </Button>
+            </>
           ) : (
             <>
               <Button variant="outline" className="h-11" disabled={busy} onClick={() => onCommand('Undo last')}>
@@ -204,7 +287,45 @@ export function InvoicePreview({ invoice, parties, busy, onPatch, onCommand, onN
           )}
         </div>
       </CardContent>
+
+      {itemForm && (
+        <ItemFormDialog
+          invoice={invoice}
+          products={products}
+          item={itemForm.item}
+          onClose={() => setItemForm(null)}
+          onSubmit={(body) => onSaveItem(itemForm.item?.id ?? null, body)}
+          onNewProduct={(name) => setQuick({ kind: 'products', name })}
+        />
+      )}
+      {charges && <ChargesFormDialog invoice={invoice} onClose={() => setCharges(false)} onSave={onPatch} />}
+      {quick && (
+        <MasterFormDialog
+          kind={quick.kind}
+          initial={quick.name ? { name: quick.name } : undefined}
+          onClose={() => setQuick(null)}
+          onSaved={(created) => {
+            const wasParty = quick.kind === 'customers' || quick.kind === 'suppliers'
+            setQuick(null)
+            onMasterAdded()
+            if (wasParty && created) onPatch({ party_id: (created as Party).id })  // pick the new party on this bill
+          }}
+        />
+      )}
     </Card>
+  )
+}
+
+function LineActions({ item, busy, onEdit, onRemove }: { item: InvoiceItem; busy: boolean; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <div className="flex justify-end gap-1">
+      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Edit ${item.product_name}`} onClick={onEdit}>
+        <Pencil />
+      </Button>
+      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove ${item.product_name}`} onClick={onRemove}>
+        <X className="text-destructive" />
+      </Button>
+    </div>
   )
 }
 
@@ -220,7 +341,7 @@ function BatchLine({ item }: { item: InvoiceItem }) {
   )
 }
 
-function ItemCard({ item, hot, taxType }: { item: InvoiceItem; hot: boolean; taxType: TaxType }) {
+function ItemCard({ item, hot, taxType, actions }: { item: InvoiceItem; hot: boolean; taxType: TaxType; actions: React.ReactNode }) {
   const disc = item.discount_pct + item.scheme_pct
   return (
     <li className={cn('flex flex-col gap-1 px-4 py-3', hot && 'row-flash')}>
@@ -237,6 +358,7 @@ function ItemCard({ item, hot, taxType }: { item: InvoiceItem; hot: boolean; tax
         {disc ? ` · Disc ${pct(disc)}` : ''} · GST {pct(taxType === 'N' ? 0 : item.gst_rate)}
       </p>
       <BatchLine item={item} />
+      {actions}
     </li>
   )
 }

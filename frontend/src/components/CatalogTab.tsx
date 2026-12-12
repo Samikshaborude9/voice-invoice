@@ -8,9 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
 import { moneyShort, qty } from '@/lib/format'
-import type { Batch, Party, Product } from '@/lib/types'
+import type { Batch, Product, StockLocation } from '@/lib/types'
 
-export function CatalogTab({ refreshKey, parties }: { refreshKey: number; parties: Party[] }) {
+export function CatalogTab({ refreshKey, locations }: { refreshKey: number; locations: StockLocation[] }) {
   const [products, setProducts] = useState<Product[] | null>(null)
   const [open, setOpen] = useState<{ product: Product; batches: Batch[] } | null>(null)
 
@@ -98,32 +98,31 @@ export function CatalogTab({ refreshKey, parties }: { refreshKey: number; partie
       </Card>
 
       <div className="flex flex-col gap-4">
-        {(['CUSTOMER', 'SUPPLIER'] as const).map((type) => (
-          <Card key={type} className="soft-shadow rounded-2xl">
-            <CardHeader>
-              <CardTitle className="text-base">{type === 'CUSTOMER' ? 'Customers' : 'Suppliers'}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <ul className="divide-y">
-                {parties
-                  .filter((p) => p.party_type === type)
-                  .map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/40">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary">
-                        {p.name.trim().charAt(0).toUpperCase()}
-                      </span>
-                      <span className="flex-1 font-medium">{p.name}</span>
-                      <span className="text-right text-xs text-muted-foreground">
-                        {p.city}
-                        {p.credit_limit ? ` · limit ${moneyShort(p.credit_limit)}` : ''}
-                        {p.gst_state_code ? ` · state ${p.gst_state_code}` : ''}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            </CardContent>
-          </Card>
-        ))}
+        <Card className="soft-shadow rounded-2xl">
+          <CardHeader>
+            <CardTitle className="text-base">Stock by location</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y">
+              {locations.map((l) => (
+                <li key={l.id} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/40">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-primary">
+                    {l.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="flex-1 font-medium">
+                    {l.name}
+                    <span className="ml-2 space-x-1">
+                      {l.default_sales && <Badge variant="secondary">Sales</Badge>}
+                      {l.default_purchase && <Badge variant="secondary">Purchase</Badge>}
+                    </span>
+                  </span>
+                  <span className="text-right tabular-nums">{qty(l.stock_qty)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="px-4 py-3 text-xs text-muted-foreground">Add or change locations in the Masters tab. Each bill takes stock from the location chosen on it.</p>
+          </CardContent>
+        </Card>
       </div>
       <Dialog open={!!open} onOpenChange={(v) => !v && setOpen(null)}>
         <DialogContent className="sm:max-w-xl">

@@ -23,6 +23,7 @@ from app.core.config import settings  # noqa: E402
 DB_DIR = ROOT / "db"
 TABLES = [
     "command_log", "stock_movements", "stock_batches", "bill_sequences", "invoice_items", "invoices",
+    "acc_ledgers", "acc_groups", "stock_locations", "categories", "units",
     "firm_settings", "products", "parties",
 ]
 

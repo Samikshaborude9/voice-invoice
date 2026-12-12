@@ -150,6 +150,77 @@ class CancelBill(BaseModel):
     type: Literal["cancel_bill"] = "cancel_bill"
 
 
+class MasterAdd(BaseModel):
+    """Create a master record by voice (always confirmed with a yes first)."""
+
+    type: Literal["master_add"] = "master_add"
+    entity: Literal["customer", "supplier", "product", "location", "category", "unit", "group", "ledger"]
+    name: str = Field(min_length=1)
+    fields: dict = Field(default_factory=dict)
+
+
+class MasterUpdate(BaseModel):
+    type: Literal["master_update"] = "master_update"
+    entity: Literal["customer", "supplier", "product", "location", "category", "unit", "group", "ledger"]
+    name: str = Field(min_length=1)
+    fields: dict = Field(default_factory=dict)
+
+
+class MasterDelete(BaseModel):
+    type: Literal["master_delete"] = "master_delete"
+    entity: Literal["customer", "supplier", "product", "location", "category", "unit", "group", "ledger"]
+    name: str = Field(min_length=1)
+    deactivate: bool = False
+
+
+class MasterStock(BaseModel):
+    """Opening stock for a product at a location (voice: 'opening stock urea 50 bags batch B1')."""
+
+    type: Literal["master_stock"] = "master_stock"
+    product: str = Field(min_length=1)
+    quantity: float = Field(gt=0)
+    batch_no: str | None = None
+    expiry: str | None = None
+    location: str | None = None
+    rate: float | None = Field(default=None, ge=0)
+
+
+class ListParties(BaseModel):
+    """'select supplier' with no name: offer the bill's parties to pick from by number or name."""
+
+    type: Literal["list_parties"] = "list_parties"
+
+
+class Ask(BaseModel):
+    """A business question (stock, dues, sales, party details, low stock...). Read-only."""
+
+    type: Literal["ask"] = "ask"
+    text: str = Field(min_length=1)
+
+
+class FirmUpdate(BaseModel):
+    """Change firm settings by voice (confirmed with a yes first)."""
+
+    type: Literal["firm_update"] = "firm_update"
+    fields: dict = Field(default_factory=dict)  # firm_name | gstin | state_code | address | phone | email
+
+
+class FindInvoices(BaseModel):
+    """List saved bills, optionally of one party / one bill number / one type. Read-only."""
+
+    type: Literal["find_invoices"] = "find_invoices"
+    bill_number: str | None = None
+    party: str | None = None
+    bill_type: Literal["SALES", "PURCHASE", "SALES_RETURN", "PURCHASE_RETURN"] | None = None
+
+
+class SetLocation(BaseModel):
+    """Bill header: take / put the stock from this location."""
+
+    type: Literal["set_location"] = "set_location"
+    name: str = Field(min_length=1)
+
+
 Action = Annotated[
     Union[
         SetBillType,
@@ -174,6 +245,15 @@ Action = Annotated[
         SetNarration,
         SetRoundOff,
         StartReturn,
+        MasterAdd,
+        MasterUpdate,
+        MasterDelete,
+        MasterStock,
+        SetLocation,
+        ListParties,
+        Ask,
+        FirmUpdate,
+        FindInvoices,
     ],
     Field(discriminator="type"),
 ]

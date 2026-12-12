@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '@/lib/api'
 
 // Minimal typings for the (webkit-prefixed) Web Speech API.
 interface RecognitionAlternative {
@@ -34,12 +35,17 @@ const getCtor = (): RecognitionCtor | undefined => {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
 
-export const RECOGNITION_LANG = { auto: 'hi-IN', en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' } as const
+export const RECOGNITION_LANG = { auto: 'en-IN', en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' } as const
 
 export type MicError = 'not-allowed' | 'network' | 'unsupported' | 'audio-capture' | 'other' | null
 
+const canRecord = () =>
+  typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+
 export function useSpeechRecognition(onFinal: (text: string) => void) {
-  const supported = typeof window !== 'undefined' && !!getCtor()
+  // Web Speech API where available (Chrome/Edge); otherwise record audio and transcribe on the server.
+  const supported = typeof window !== 'undefined' && (!!getCtor() || canRecord())
+  const recorderRef = useRef<MediaRecorder | null>(null)
   const recRef = useRef<Recognition | null>(null)
   const finalRef = useRef('')
   const errorRef = useRef<MicError>(null)
@@ -56,7 +62,36 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
   const start = useCallback((lang: string) => {
     const Ctor = getCtor()
     if (!Ctor) {
-      setError('unsupported')
+      if (!canRecord()) {
+        setError('unsupported')
+        return
+      }
+      setError(null)
+      setInterim('')
+      abortedRef.current = false
+      void navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          const chunks: Blob[] = []
+          const rec = new MediaRecorder(stream)
+          recorderRef.current = rec
+          rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+          rec.onstop = () => {
+            stream.getTracks().forEach((t) => t.stop())
+            setListening(false)
+            if (abortedRef.current) return
+            setInterim('Transcribing…')
+            api
+              .transcribe(new Blob(chunks, { type: rec.mimeType }))
+              .then((text) => onFinalRef.current(text.trim()))
+              .catch(() => setError('network'))
+              .finally(() => setInterim(''))
+          }
+          rec.start()
+          setListening(true)
+          window.setTimeout(() => rec.state === 'recording' && rec.stop(), 15000) // safety cap
+        })
+        .catch(() => setError('not-allowed'))
       return
     }
     recRef.current?.abort()
@@ -109,9 +144,13 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
     }
   }, [])
 
-  const stop = useCallback(() => recRef.current?.stop(), [])
+  const stop = useCallback(() => {
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
+    else recRef.current?.stop()
+  }, [])
   const cancel = useCallback(() => {
     abortedRef.current = true
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
     recRef.current?.abort()
     setListening(false)
     setInterim('')

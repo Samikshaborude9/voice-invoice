@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import BillSequence, FirmSettings, Invoice, InvoiceItem, Party, Product, StockBatch, StockMovement
+from app.models import BillSequence, FirmSettings, Invoice, InvoiceItem, Party, Product, StockBatch, StockLocation, StockMovement
 from app.services import stock_service as stock
 from app.services.invoice_math import compute_line, compute_totals, d, financial_year
 
@@ -23,7 +23,7 @@ ZERO = Decimal(0)
 HEADER_FIELDS = (
     "bill_type", "party_id", "party_name", "freight", "postage", "gross_bill_discount", "round_off_manual",
     "tax_type", "rate_type", "pay_mode", "cash_paid", "bank_paid", "bank_mode", "payment_term", "narration",
-    "vehicle", "supplier_bill_no", "ref_invoice_id",
+    "vehicle", "supplier_bill_no", "ref_invoice_id", "location_id",
 )
 ITEM_FIELDS = (
     "line_no", "product_id", "product_name", "hsn_code", "unit", "quantity", "rate", "discount_pct", "gst_rate",
@@ -71,9 +71,18 @@ class InvoiceService:
     # ------------------------------------------------------------------ lifecycle
     def create_draft(self, bill_type: str = "SALES", language: str = "auto") -> Invoice:
         invoice = Invoice(bill_type=bill_type, language=language, status="DRAFT", bill_date=date.today())
+        invoice.location_id = self.default_location_id(bill_type)
         self.db.add(invoice)
         self.db.commit()
         return invoice
+
+    def default_location_id(self, bill_type: str) -> int | None:
+        """The firm's default stock location for this bill type (purchase side vs sales side)."""
+        column = StockLocation.default_purchase if bill_type in ("PURCHASE", "PURCHASE_RETURN") else StockLocation.default_sales
+        found = self.db.scalars(
+            select(StockLocation.id).where(StockLocation.is_active.is_(True)).order_by(column.desc(), StockLocation.id).limit(1)
+        ).first()
+        return found
 
     def get(self, invoice_id: uuid.UUID) -> Invoice:
         invoice = self.db.get(Invoice, invoice_id)
@@ -258,7 +267,7 @@ class InvoiceService:
 
         if invoice.bill_type in ("SALES", "PURCHASE_RETURN"):
             for batch_id, qty in needed.items():
-                balance = stock.batch_balance(self.db, batch_id)
+                balance = stock.batch_balance(self.db, batch_id, invoice.location_id)
                 if balance < qty:
                     batch = self.db.get(StockBatch, batch_id)
                     product = self.db.get(Product, batch.product_id)
@@ -319,7 +328,7 @@ class InvoiceService:
                 product.purchase_price = d(item.rate)
             self.db.add(
                 StockMovement(
-                    product_id=product.id, invoice_id=invoice.id, batch_id=item.batch_id,
+                    product_id=product.id, invoice_id=invoice.id, batch_id=item.batch_id, location_id=invoice.location_id,
                     movement_type=kind, qty_change=change, balance_after=product.stock_qty,
                 )
             )

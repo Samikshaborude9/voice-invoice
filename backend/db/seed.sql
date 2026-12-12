@@ -62,3 +62,17 @@ SELECT b.product_id, b.id, 'OPENING', p.stock_qty, p.stock_qty
 FROM stock_batches b JOIN products p ON p.id = b.product_id
 WHERE b.batch_no = 'OPEN-' || p.sku
   AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.batch_id = b.id);
+
+-- =============================================================================
+-- Masters: default stock location, categories, units (idempotent; same as migration 003)
+-- =============================================================================
+INSERT INTO stock_locations (name, default_purchase, default_sales)
+SELECT 'Main Godown', TRUE, TRUE WHERE NOT EXISTS (SELECT 1 FROM stock_locations);
+
+INSERT INTO categories (name) SELECT DISTINCT category FROM products ON CONFLICT DO NOTHING;
+INSERT INTO units (name)      SELECT DISTINCT unit     FROM products ON CONFLICT DO NOTHING;
+
+UPDATE stock_movements SET location_id = (SELECT MIN(id) FROM stock_locations) WHERE location_id IS NULL;
+UPDATE invoices        SET location_id = (SELECT MIN(id) FROM stock_locations) WHERE location_id IS NULL;
+
+-- Account groups 1-28 and the fixed ledgers are created by migrations/004_acc_group_ledger.sql
