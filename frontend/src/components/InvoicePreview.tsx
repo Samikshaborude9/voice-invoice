@@ -69,7 +69,11 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div
+          className="flex items-center gap-2"
+          data-agent-target={`${sales ? 'customer-select' : 'supplier-select'} party-select`}
+          data-agent-value={invoice.party_id ?? ''}
+        >
           <span className="w-20 shrink-0 text-sm text-muted-foreground">{sales ? 'Customer' : 'Supplier'}</span>
           <Select
             value={invoice.party_id ? String(invoice.party_id) : 'none'}
@@ -104,7 +108,7 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
         </div>
 
         {locations.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" data-agent-target="location-select" data-agent-value={invoice.location_id ?? ''}>
             <span className="w-20 shrink-0 text-sm text-muted-foreground">Stock at</span>
             <Select
               value={invoice.location_id ? String(invoice.location_id) : ''}
@@ -126,7 +130,7 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
         )}
 
         {!isReturn && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" data-agent-target="tax-type" data-agent-value={invoice.tax_type}>
             <Select value={invoice.tax_type} onValueChange={(v) => onPatch({ tax_type: v as TaxType })} disabled={!editable || busy}>
               <SelectTrigger className="h-9 w-40" aria-label="Tax type">
                 <SelectValue />
@@ -168,7 +172,7 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
             <p className="font-medium text-foreground">No items yet</p>
             <p className="max-w-xs text-sm">Say something like “Nexa 5kg 2 packet”, or use Add item.</p>
             {editable && (
-              <Button disabled={busy} onClick={() => setItemForm({})}>
+              <Button disabled={busy} onClick={() => setItemForm({})} data-agent-target="add-item">
                 <Plus /> Add item
               </Button>
             )}
@@ -236,7 +240,7 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
 
         {editable && invoice.items.length > 0 && (
           <div className="flex flex-wrap gap-2 border-t px-4 py-3">
-            <Button variant="outline" disabled={busy} onClick={() => setItemForm({})}>
+            <Button variant="outline" disabled={busy} onClick={() => setItemForm({})} data-agent-target="add-item">
               <Plus /> Add item
             </Button>
           </div>
@@ -244,12 +248,16 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
         <Totals invoice={invoice} />
         {!locked && (
           <div className="flex justify-end border-t px-4 py-2">
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setCharges(true)}>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setCharges(true)} data-agent-target="charges">
               <ReceiptText /> {isReturn ? 'Note' : 'Freight, discount & payment'}
             </Button>
           </div>
         )}
-        {!isReturn && <PaymentCard invoice={invoice} busy={busy || locked} onPatch={onPatch} />}
+        {!isReturn && (
+          <div data-agent-target="payment">
+            <PaymentCard invoice={invoice} busy={busy || locked} onPatch={onPatch} />
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2 border-t bg-muted/20 p-4">
           {locked ? (
@@ -264,7 +272,7 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
                   WhatsApp
                 </a>
               </Button>
-              <Button className="h-11 flex-1" onClick={onNew}>
+              <Button className="h-11 flex-1" onClick={onNew} data-agent-target="create-invoice">
                 <FilePlus2 className="mr-2 h-4 w-4" />
                 Start new bill
               </Button>
@@ -275,7 +283,7 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
                 <Undo2 className="mr-2 h-4 w-4" />
                 Undo
               </Button>
-              <Button className="h-11 flex-1" disabled={busy || invoice.items.length === 0} onClick={() => onCommand('Save')}>
+              <Button className="h-11 flex-1" disabled={busy || invoice.items.length === 0} onClick={() => onCommand('Save')} data-agent-target="save-invoice">
                 <Save className="mr-2 h-4 w-4" />
                 {isReturn ? 'Save return' : 'Save bill'}
               </Button>
@@ -319,10 +327,10 @@ export function InvoicePreview({ invoice, parties, locations, products, busy, on
 function LineActions({ item, busy, onEdit, onRemove }: { item: InvoiceItem; busy: boolean; onEdit: () => void; onRemove: () => void }) {
   return (
     <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Edit ${item.product_name}`} onClick={onEdit}>
+      <Button variant="ghost" size="icon" className="size-10 sm:size-8" disabled={busy} aria-label={`Edit ${item.product_name}`} onClick={onEdit}>
         <Pencil />
       </Button>
-      <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Remove ${item.product_name}`} onClick={onRemove}>
+      <Button variant="ghost" size="icon" className="size-10 sm:size-8" disabled={busy} aria-label={`Remove ${item.product_name}`} onClick={onRemove}>
         <X className="text-destructive" />
       </Button>
     </div>

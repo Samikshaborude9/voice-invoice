@@ -33,7 +33,7 @@ export interface InvoiceItem {
 }
 
 export interface PendingQuestion {
-  kind: 'product' | 'party' | 'quantity' | 'batch' | 'confirm_save' | 'confirm_delete' | 'master_confirm'
+  kind: 'product' | 'party' | 'quantity' | 'batch' | 'confirm_save' | 'confirm_delete' | 'master_confirm' | 'receipt_party' | 'receipt_confirm' | 'receipt_reverse'
   prompt: string
   options: { index: number; label: string }[]
 }
@@ -98,6 +98,7 @@ export interface VoiceReply {
   actions: Record<string, unknown>[]
   listen_again: boolean
   master_changed: boolean
+  receipt_changed?: boolean
 }
 
 export interface Product {
@@ -142,6 +143,41 @@ export interface Batch {
   sale_rate_credit: number
   sale_rate_outlet: number
   on_hand: number
+}
+
+/** Udhaar: money received from a party (RECEIVED) or paid to one (PAID). Never edited, only reversed. */
+export interface Receipt {
+  id: string
+  receipt_number: string
+  direction: 'RECEIVED' | 'PAID'
+  party_id: number
+  party_name: string
+  amount: number
+  mode: 'CASH' | 'UPI' | 'BANK'
+  receipt_date: string
+  narration: string | null
+  status: 'ACTIVE' | 'REVERSED'
+  source: string
+  created_at: string | null
+  reversed_at: string | null
+}
+
+export interface ReceiptInput {
+  party_id: number
+  direction: Receipt['direction']
+  amount: number
+  mode: Receipt['mode']
+  narration?: string
+}
+
+/** Customer: what they owe us. Supplier: what we owe them. Negative = advance. */
+export interface PartyBalance {
+  party_id: number
+  name: string
+  party_type: 'CUSTOMER' | 'SUPPLIER'
+  phone: string | null
+  city: string | null
+  outstanding: number
 }
 
 export interface Outstanding {

@@ -1,4 +1,4 @@
-# VoiceBill frontend
+# CounterTalk frontend
 
 React 19 + Vite + Tailwind v4 + shadcn/ui. See the root README for setup.
 

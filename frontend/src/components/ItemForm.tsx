@@ -71,8 +71,8 @@ export function ItemFormDialog({ invoice, products, item, onClose, onSubmit, onN
     onClose()
   }
 
-  const field = (key: keyof typeof v, label: string, props: { type?: string; hint?: string; placeholder?: string } = {}) => (
-    <label className="flex flex-col gap-1 text-sm">
+  const field = (key: keyof typeof v, label: string, props: { type?: string; hint?: string; placeholder?: string; target?: string } = {}) => (
+    <label className="flex flex-col gap-1 text-sm" data-agent-target={props.target}>
       <span className="text-muted-foreground">{label}</span>
       <Input
         value={v[key]}
@@ -102,7 +102,7 @@ export function ItemFormDialog({ invoice, products, item, onClose, onSubmit, onN
             <DialogTitle>{item ? `Edit line ${item.line_no}` : 'Add item'}</DialogTitle>
           </DialogHeader>
 
-          <div className="flex flex-col gap-1 text-sm">
+          <div className="flex flex-col gap-1 text-sm" data-agent-target="product-select" data-agent-value={product?.id ?? ''}>
             <span className="text-muted-foreground">Product</span>
             <div className="flex gap-2">
               <Input
@@ -150,8 +150,8 @@ export function ItemFormDialog({ invoice, products, item, onClose, onSubmit, onN
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {field('quantity', `Quantity${product ? ` (${product.unit})` : ''}`)}
-            {field('rate', 'Rate (₹)', { placeholder: 'Automatic', hint: purchase ? 'Empty = last purchase price' : 'Empty = batch sale rate' })}
+            {field('quantity', `Quantity${product ? ` (${product.unit})` : ''}`, { target: 'quantity-input' })}
+            {field('rate', 'Rate (₹)', { placeholder: 'Automatic', hint: purchase ? 'Empty = last purchase price' : 'Empty = batch sale rate', target: 'rate-input' })}
             {field('discount', 'Discount %')}
             {field('gst', 'GST %')}
             {field('free_qty', 'Free quantity')}
@@ -176,7 +176,7 @@ export function ItemFormDialog({ invoice, products, item, onClose, onSubmit, onN
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving} data-agent-target="add-to-bill">
               {saving ? 'Saving…' : item ? 'Update line' : 'Add to bill'}
             </Button>
           </DialogFooter>

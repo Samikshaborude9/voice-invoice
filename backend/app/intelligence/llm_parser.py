@@ -49,6 +49,11 @@ Firm settings and information:
 - {"type":"firm_update","fields":{"firm_name"|"gstin"|"phone"|"email"|"address"|"state_code": "<value>"}}
 - {"type":"find_invoices","bill_number":..|null,"party":..|null,"bill_type":"SALES"|"PURCHASE"|"SALES_RETURN"|"PURCHASE_RETURN"|null}   show / find saved bills
 - {"type":"ask","text":"<the question, in English>"}   any question about stock, dues, revenue, sales, purchases, net/profit (today, week, month, year), low stock, party phone/city, counts, firm info
+Udhaar (money outside a bill; always confirmed by the user afterwards):
+- {"type":"record_receipt","direction":"received"|"paid","party":"<spoken name>","amount":<number>,"mode":"CASH"|"UPI"|"BANK","role":"customer"|"supplier"|null}
+  "X ne 500 diye", "X se 500 mile", "X 500 jama", "received 500 from X" => received.  "X ko 500 diye", "paid 500 to X" => paid.
+  mode: upi / gpay / phonepe / paytm / online => UPI; bank / neft / rtgs / cheque => BANK; otherwise CASH.
+- {"type":"reverse_receipt","party":"<name>"|null}   cancel / undo / reverse the last receipt or payment
 Saved bills can never be deleted or edited; for "delete/cancel bill S-12" use start_return, and for the open draft use cancel_bill.
 
 Rules:

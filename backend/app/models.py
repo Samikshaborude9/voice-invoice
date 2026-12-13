@@ -329,3 +329,24 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Receipt(Base):
+    """Money received from a party (RECEIVED) or paid to one (PAID), outside any bill. Never edited: only reversed."""
+
+    __tablename__ = "receipts"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    receipt_number: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
+    direction: Mapped[str] = mapped_column(String(10), nullable=False)  # RECEIVED | PAID
+    party_id: Mapped[int] = mapped_column(ForeignKey("parties.id"), nullable=False)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    amount: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
+    mode: Mapped[str] = mapped_column(String(10), default="CASH")  # CASH | UPI | BANK
+    receipt_date: Mapped[date] = mapped_column(Date, default=date.today)
+    narration: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="ACTIVE")  # ACTIVE | REVERSED
+    source: Mapped[str] = mapped_column(String(10), default="voice")  # voice | typed | form
+    voice_invoice_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))  # draft bill the command was spoken on
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

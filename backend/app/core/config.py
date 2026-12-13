@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     azure_openai_timeout_seconds: int = 30
     # Azure deployment of a speech-to-text model (whisper / gpt-4o-transcribe) for WhatsApp voice notes.
     azure_openai_transcribe_deployment: str = ""
+    # Azure deployment of a text-to-speech model (gpt-4o-mini-tts / tts) for natural spoken replies.
+    # Empty => the web app uses the browser voice and WhatsApp replies are text only.
+    azure_openai_tts_deployment: str = ""
+    azure_openai_tts_voice: str = "coral"
 
     # WhatsApp Cloud API (Meta). Empty access token => WhatsApp integration disabled.
     whatsapp_verify_token: str = ""
@@ -57,7 +61,7 @@ class Settings(BaseSettings):
         return url
 
     @field_validator(
-        "api_key", "jwt_secret", "google_client_id", "azure_openai_api_key", "azure_openai_deployment", "azure_openai_api_version", mode="before"
+        "api_key", "jwt_secret", "google_client_id", "azure_openai_api_key", "azure_openai_deployment", "azure_openai_api_version", "azure_openai_tts_deployment", mode="before"
     )
     @classmethod
     def normalize_optional_string(cls, value: object) -> str:
@@ -79,6 +83,10 @@ class Settings(BaseSettings):
     @property
     def azure_openai_configured(self) -> bool:
         return bool(self.azure_openai_api_key and self.azure_openai_endpoint and self.azure_openai_deployment)
+
+    @property
+    def tts_configured(self) -> bool:
+        return bool(self.azure_openai_api_key and self.azure_openai_endpoint and self.azure_openai_tts_deployment)
 
     @property
     def whatsapp_configured(self) -> bool:

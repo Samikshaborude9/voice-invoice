@@ -9,16 +9,20 @@ import type {
   Lang,
   Outstanding,
   Party,
+  PartyBalance,
   PartyInput,
   Product,
   ProductInput,
   RateType,
+  Receipt,
+  ReceiptInput,
   StockLocation,
   StockRow,
   TaxType,
   Unit,
   VoiceReply,
 } from './types'
+import type { AgentRequest, ReportSummary } from './agentTypes'
 
 const BASE = (import.meta.env.VITE_API_URL ?? 'https://backend-sigma-sable-68.vercel.app').replace(/\/$/, '')
 const KEY = import.meta.env.VITE_API_KEY ?? ''
@@ -92,6 +96,19 @@ export interface Dashboard {
   checklist: { key: string; title: string; hint: string; done: boolean; action: string; route: string }[]
   top_debtors: { name: string; amount: number }[]
 }
+export type Granularity = 'day' | 'week' | 'month'
+export interface Analytics {
+  from: string
+  to: string
+  granularity: Granularity
+  trend: { bucket: string; sales: number; purchases: number; net: number }[]
+  top_items: { name: string; amount: number }[]
+  top_customers: { name: string; amount: number }[]
+  payment_mix: { cash: number; bank: number; credit: number }
+  cash_flow: { bucket: string; received: number; paid: number }[]
+  low_stock: { name: string; stock: number; unit: string; reorder_level: number }[]
+  aging: { label: string; amount: number }[]
+}
 export interface Firm {
   firm_name: string
   gstin: string | null
@@ -117,10 +134,44 @@ async function transcribeBlob(blob: Blob): Promise<string> {
   return ((await res.json()) as { text: string }).text
 }
 
+/** The assistant's reply as natural speech (mp3). Throws ApiError(503) when the server has no TTS set up. */
+async function ttsAudio(text: string, lang: 'en' | 'hi' | 'mr'): Promise<Blob> {
+  const token = localStorage.getItem(TOKEN_KEY)
+  const res = await fetch(`${BASE}/api/v1/tts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(KEY ? { 'X-API-Key': KEY } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ text: text.slice(0, 1500), lang }),
+  })
+  if (!res.ok) throw new ApiError(res.status, 'Speech failed')
+  return res.blob()
+}
+
+export interface VoiceMetrics {
+  days: number
+  commands: number
+  understood_pct: number | null
+  voice_pct: number | null
+  rules_pct: number | null
+  bills_timed: number
+  median_seconds_per_bill: number | null
+}
+
 export const api = {
   transcribe: transcribeBlob,
+  tts: ttsAudio,
+  voiceMetrics: () => request<VoiceMetrics>('/dashboard/voice-metrics'),
   dashboard: () => request<Dashboard>('/dashboard/summary'),
+  analytics: (p: { from: string; to: string; granularity: Granularity }) =>
+    request<Analytics>(`/dashboard/analytics?from=${p.from}&to=${p.to}&granularity=${p.granularity}`),
   ask: (text: string) => request<{ matched: boolean; answer: string }>('/assistant/ask', { method: 'POST', body: JSON.stringify({ text }) }),
+  /** AI agent: returns unvalidated JSON; callers parse it with AgentResponseSchema before acting. */
+  agentChat: (body: AgentRequest) => request<unknown>('/agent/chat', { method: 'POST', body: JSON.stringify(body) }),
+  reportSummary: (p: { kind: 'sales' | 'purchase'; from: string; to: string }) =>
+    request<ReportSummary>(`/reports/summary?kind=${p.kind}&from=${p.from}&to=${p.to}`),
   firm: () => request<Firm>('/firm'),
   updateFirm: (body: Partial<Firm>) => request<Firm>('/firm', { method: 'PATCH', body: JSON.stringify(body) }),
   authConfig: () => request<AuthConfig>('/auth/config'),
@@ -169,6 +220,11 @@ export const api = {
     request<Invoice>('/invoices/return', { method: 'POST', body: JSON.stringify({ source_invoice_id }) }),
   batches: (productId: number) => request<Batch[]>(`/products/${productId}/batches`),
   outstanding: (partyId: number) => request<Outstanding>(`/parties/${partyId}/outstanding`),
+  receipts: (partyId?: number) => request<Receipt[]>(`/receipts${partyId ? `?party_id=${partyId}` : ''}`),
+  createReceipt: (body: ReceiptInput) =>
+    request<{ receipt: Receipt; outstanding: number; advance: number }>('/receipts', { method: 'POST', body: JSON.stringify(body) }),
+  reverseReceipt: (id: string) => request<Receipt>(`/receipts/${id}/reverse`, { method: 'POST' }),
+  partyBalances: () => request<PartyBalance[]>('/party-balances'),
   products: (includeInactive = false) => request<Product[]>(`/products${includeInactive ? '?include_inactive=true' : ''}`),
   parties: (type?: 'CUSTOMER' | 'SUPPLIER', includeInactive = false) => {
     const q = [type ? `type=${type}` : '', includeInactive ? 'include_inactive=true' : ''].filter(Boolean).join('&')

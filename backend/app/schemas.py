@@ -82,7 +82,8 @@ class PendingOption(BaseModel):
 
 
 class PendingOut(BaseModel):
-    kind: Literal["product", "party", "quantity", "batch", "confirm_save", "confirm_delete", "master_confirm"]
+    kind: Literal["product", "party", "quantity", "batch", "confirm_save", "confirm_delete", "master_confirm",
+                  "receipt_party", "receipt_confirm", "receipt_reverse"]
     prompt: str
     options: list[PendingOption] = []
 
@@ -231,6 +232,7 @@ class VoiceOut(BaseModel):
     actions: list[dict]
     listen_again: bool
     master_changed: bool = False
+    receipt_changed: bool = False
 
 
 # ----------------------------------------------------------------------------- masters

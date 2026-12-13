@@ -12,11 +12,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import BillSequence, FirmSettings, Invoice, InvoiceItem, Party, Product, StockBatch, StockLocation, StockMovement
+from app.models import (
+    BillSequence, FirmSettings, Invoice, InvoiceItem, Party, Product, Receipt, StockBatch, StockLocation, StockMovement,
+)
 from app.services import stock_service as stock
 from app.services.invoice_math import compute_line, compute_totals, d, financial_year
 
-BILL_PREFIX = {"SALES": "SB", "PURCHASE": "PB", "SALES_RETURN": "SR", "PURCHASE_RETURN": "PR"}
+BILL_PREFIX = {"SALES": "SB", "PURCHASE": "PB", "SALES_RETURN": "SR", "PURCHASE_RETURN": "PR", "RECEIVED": "RC", "PAID": "PY"}
 RETURN_TYPES = ("SALES_RETURN", "PURCHASE_RETURN")
 ZERO = Decimal(0)
 
@@ -214,10 +216,23 @@ class InvoiceService:
         invoice.party_name = party.name if party else None
 
     def outstanding(self, party: Party) -> Decimal:
-        """Balance the party still owes us (customer) / we owe them (supplier), from saved bills only."""
+        """Balance the party still owes us (customer) / we owe them (supplier): saved bills plus receipts.
+
+        Negative means an advance (the customer paid ahead / we paid the supplier ahead)."""
         sale_type, return_type = (
             ("SALES", "SALES_RETURN") if party.party_type == "CUSTOMER" else ("PURCHASE", "PURCHASE_RETURN")
         )
+        # A customer's balance falls when they pay us; a supplier's balance falls when we pay them.
+        settles, adds = ("RECEIVED", "PAID") if party.party_type == "CUSTOMER" else ("PAID", "RECEIVED")
+
+        def moved(direction: str) -> Decimal:
+            return d(
+                self.db.scalar(
+                    select(func.coalesce(func.sum(Receipt.amount), 0)).where(
+                        Receipt.party_id == party.id, Receipt.direction == direction, Receipt.status == "ACTIVE"
+                    )
+                )
+            )
 
         def total(bill_type: str, column) -> Decimal:
             return d(
@@ -228,7 +243,10 @@ class InvoiceService:
                 )
             )
 
-        return d(party.opening_balance) + total(sale_type, Invoice.credit_amount) - total(return_type, Invoice.grand_total)
+        return (
+            d(party.opening_balance) + total(sale_type, Invoice.credit_amount) - total(return_type, Invoice.grand_total)
+            - moved(settles) + moved(adds)
+        )
 
     # ------------------------------------------------------------------ saving
     def validate_for_save(self, invoice: Invoice) -> None:

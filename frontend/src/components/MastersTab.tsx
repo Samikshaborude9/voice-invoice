@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, Mic, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { AlertCircle, Mic, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useConfirm } from '@/components/ConfirmDialog'
 import { MasterFormDialog, errorText, type MasterKind } from '@/components/MasterForm'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -13,6 +15,9 @@ import { moneyShort, qty } from '@/lib/format'
 import type { AccGroup, AccLedger, Category, Party, Product, StockLocation, Unit } from '@/lib/types'
 
 type Kind = MasterKind
+
+// The agent's pointer finds each list's Add button by these (see agent/targets.ts).
+const ADD_TARGET: Partial<Record<Kind, string>> = { customers: 'add-customer', suppliers: 'add-supplier', products: 'add-product' }
 
 const KINDS: { value: Kind; label: string; singular: string; say: string }[] = [
   { value: 'products', label: 'Products', singular: 'product', say: 'new product Urea 45kg category fertilizer unit bag gst 5 percent sale price 270 purchase price 250' },
@@ -25,9 +30,31 @@ const KINDS: { value: Kind; label: string; singular: string; say: string }[] = [
   { value: 'ledgers', label: 'Ledgers', singular: 'ledger', say: 'new ledger Shop Rent group indirect expenses opening balance 5000 dr' },
 ]
 
-export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: { refreshKey: number; onChanged: () => void; kinds?: Kind[]; title?: string }) {
+export function MastersTab({
+  refreshKey,
+  onChanged,
+  kinds,
+  title = 'Masters',
+  query = '',
+}: {
+  refreshKey: number
+  onChanged: () => void
+  kinds?: Kind[]
+  title?: string
+  /** Pre-filled search (the AI agent's "find customer Rahul"). */
+  query?: string
+}) {
   const shownKinds = kinds ? KINDS.filter((k) => kinds.includes(k.value)) : KINDS
   const [kind, setKind] = useState<Kind>(shownKinds[0].value)
+  const [q, setQ] = useState(query)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setQ(query), [query])
+  const matches = (...fields: (string | null | undefined)[]) => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+    const hay = fields.filter(Boolean).join(' ').toLowerCase()
+    return words.every((w) => hay.includes(w))
+  }
+  const searchable = kind === 'products' || kind === 'customers' || kind === 'suppliers'
   const [products, setProducts] = useState<Product[] | null>(null)
   const [parties, setParties] = useState<Party[] | null>(null)
   const [locations, setLocations] = useState<StockLocation[] | null>(null)
@@ -37,6 +64,7 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
   const [ledgers, setLedgers] = useState<AccLedger[]>([])
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<{ id: number; row: Record<string, unknown> } | 'add' | null>(null)
+  const confirm = useConfirm()
 
   const load = useCallback(async () => {
     try {
@@ -71,7 +99,8 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
   const openEdit = (id: number, row: unknown) => setForm({ id, row: row as Record<string, unknown> })
 
   const remove = async (label: string, action: () => Promise<void>) => {
-    if (!window.confirm(`Delete ${label}?`)) return
+    const ok = await confirm({ title: `Delete ${label}?`, description: 'This cannot be undone.', confirmLabel: 'Delete', destructive: true })
+    if (!ok) return
     try {
       await action()
       setError(null)
@@ -100,15 +129,15 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
       </div>
     ) : (
     <div className="flex justify-end gap-1">
-      <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={onEdit}>
+      <Button variant="ghost" size="icon" className="size-10 sm:size-8" aria-label="Edit" onClick={onEdit}>
         <Pencil />
       </Button>
       {onToggle && (
-        <Button variant="ghost" size="icon-sm" aria-label={active ? 'Deactivate' : 'Activate'} onClick={onToggle}>
+        <Button variant="ghost" size="icon" className="size-10 sm:size-8" aria-label={active ? 'Deactivate' : 'Activate'} onClick={onToggle}>
           <Power className={active ? '' : 'text-muted-foreground'} />
         </Button>
       )}
-      <Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={onDelete}>
+      <Button variant="ghost" size="icon" className="size-10 sm:size-8" aria-label="Delete" onClick={onDelete}>
         <Trash2 className="text-destructive" />
       </Button>
     </div>
@@ -122,7 +151,7 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
         <CardHeader className="gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">{title}</CardTitle>
-            <Button onClick={openAdd}>
+            <Button onClick={openAdd} data-agent-target={`add-record ${ADD_TARGET[kind] ?? ''}`.trim()}>
               <Plus /> Add {meta.singular}
             </Button>
           </div>
@@ -138,10 +167,16 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
           <p className="flex items-start gap-2 rounded-lg bg-accent/60 px-3 py-2 text-sm text-accent-foreground">
             <Mic className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <span>
-              Or just say it with the assistant (mic button): <em>“{meta.say}”</em>. VoiceBill reads it back and saves after you say yes. You can also say “update {meta.singular} …”,
+              Or just say it with the assistant (mic button): <em>“{meta.say}”</em>. CounterTalk reads it back and saves after you say yes. You can also say “update {meta.singular} …”,
               “delete {meta.singular} …” or “deactivate {meta.singular} …”.
             </span>
           </p>
+          {searchable && (
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input data-agent-target="master-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${meta.label.toLowerCase()}`} aria-label={`Search ${meta.label.toLowerCase()}`} className="h-10 pl-9" />
+            </label>
+          )}
           {error && (
             <Alert variant="destructive">
               <AlertCircle />
@@ -166,7 +201,7 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {products.map((p) => (
+                {products.filter((p) => matches(p.name, p.sku, p.category)).map((p) => (
                   <TableRow key={p.id} className={p.is_active ? '' : 'opacity-50'}>
                     <TableCell className="font-medium">
                       {p.name} {!p.is_active && <Badge variant="secondary">Inactive</Badge>}
@@ -205,7 +240,7 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
               </TableHeader>
               <TableBody>
                 {parties
-                  .filter((p) => p.party_type === partyType)
+                  .filter((p) => p.party_type === partyType && matches(p.name, p.phone, p.city, p.gstin))
                   .map((p) => (
                     <TableRow key={p.id} className={p.is_active ? '' : 'opacity-50'}>
                       <TableCell className="font-medium">
@@ -315,7 +350,7 @@ export function MastersTab({ refreshKey, onChanged, kinds, title = 'Masters' }: 
                     <TableCell>
                       {l.is_fixed ? (
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={() => openEdit(l.id, l)}>
+                          <Button variant="ghost" size="icon" className="size-10 sm:size-8" aria-label="Edit" onClick={() => openEdit(l.id, l)}>
                             <Pencil />
                           </Button>
                           <Badge variant="outline">Fixed</Badge>

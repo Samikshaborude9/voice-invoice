@@ -242,7 +242,11 @@ export function MasterFormDialog({ kind, edit, initial, onClose, onSaved }: Mast
                   </select>
                 </label>
               ) : (
-                <label key={f.key} className={`flex flex-col gap-1 text-sm ${f.key === 'name' || f.key === 'address' ? 'sm:col-span-2' : ''}`}>
+                <label
+                  key={f.key}
+                  className={`flex flex-col gap-1 text-sm ${f.key === 'name' || f.key === 'address' ? 'sm:col-span-2' : ''}`}
+                  data-agent-target={f.key === 'name' ? 'master-name' : undefined}
+                >
                   <span className="text-muted-foreground">
                     {f.label}
                     {f.required && ' *'}
@@ -283,7 +287,7 @@ export function MasterFormDialog({ kind, edit, initial, onClose, onSaved }: Mast
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving} data-agent-target="master-save">
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </DialogFooter>

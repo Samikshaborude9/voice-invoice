@@ -1,13 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/space-grotesk";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: 'Space Grotesk Variable', sans-serif;
+    --font-sans: 'Manrope Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,7 +56,8 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.62 0.17 45);
+    /* 0.55 lightness keeps white button text at ~5:1 (WCAG AA); 0.62 was 3.8:1 */
+    --primary: oklch(0.55 0.17 42);
     --primary-foreground: oklch(0.99 0 0);
     --secondary: oklch(0.965 0.005 60);
     --secondary-foreground: oklch(0.25 0.02 50);
@@ -66,21 +68,23 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(0.62 0.17 45);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --ring: oklch(0.55 0.17 42);
+    /* Same hue family as dark mode, tuned for a light background */
+    --chart-1: oklch(0.62 0.17 45);
+    --chart-2: oklch(0.55 0.11 200);
+    --chart-3: oklch(0.58 0.13 150);
+    --chart-4: oklch(0.52 0.14 300);
+    --chart-5: oklch(0.55 0.04 60);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
+    /* Warm, orange-accented sidebar to match dark mode */
+    --sidebar: oklch(0.98 0.004 60);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-primary: oklch(0.55 0.17 42);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-accent: oklch(0.955 0.03 60);
+    --sidebar-accent-foreground: oklch(0.35 0.08 45);
+    --sidebar-border: oklch(0.92 0.006 60);
+    --sidebar-ring: oklch(0.55 0.17 42);
 }
 
 .dark {
@@ -127,6 +131,9 @@
   html {
     @apply font-sans;
     }
+  h1, h2, h3 {
+    @apply font-heading;
+    }
 }
 /* Row flash for the line the last voice command touched */
 @keyframes row-flash {
@@ -141,8 +148,27 @@
 }
 .mic-ring { animation: mic-ring 1.6s ease-out infinite; }
 
+/* AI agent smart pointer (components/agent/SmartPointer.tsx) */
+.guide-move { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), top 0.35s ease, left 0.35s ease, width 0.35s ease, height 0.35s ease, opacity 0.2s; }
+@keyframes guide-pulse {
+  0% { transform: scale(1); opacity: 0.85; }
+  100% { transform: scale(1.08, 1.25); opacity: 0; }
+}
+.guide-pulse { animation: guide-pulse 1.4s ease-out infinite; }
+@keyframes guide-tap {
+  0% { transform: scale(0.3); opacity: 0.8; }
+  70%, 100% { transform: scale(2.2); opacity: 0; }
+}
+.guide-tap { animation: guide-tap 1.6s ease-out infinite; }
+@keyframes guide-nudge {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(5px, 5px); }
+}
+.guide-nudge { animation: guide-nudge 1.6s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .row-flash, .mic-ring { animation: none; }
+  .row-flash, .mic-ring, .guide-pulse, .guide-tap, .guide-nudge { animation: none; }
+  .guide-move { transition: none; }
   .row-flash { background-color: oklch(0.93 0.1 150); }
 }
 
@@ -159,9 +185,10 @@ body {
     radial-gradient(40rem 24rem at -5% 8rem, oklch(0.3 0.05 40 / 0.2), transparent 70%);
 }
 .glass { background: color-mix(in oklab, var(--background) 72%, transparent); backdrop-filter: blur(14px) saturate(1.4); }
-.gradient-primary { background-image: linear-gradient(135deg, oklch(0.68 0.17 50), oklch(0.58 0.18 38)); }
-.dark .gradient-primary { background-image: linear-gradient(135deg, oklch(0.78 0.15 60), oklch(0.66 0.17 40)); }
-.soft-shadow { box-shadow: 0 1px 2px oklch(0.2 0.03 172 / 0.06), 0 8px 24px -12px oklch(0.2 0.05 172 / 0.18); }
+/* Both stops keep the white mic icon at >= 3:1 (WCAG non-text contrast) */
+.gradient-primary { background-image: linear-gradient(135deg, oklch(0.62 0.16 48), oklch(0.54 0.17 40)); }
+.dark .gradient-primary { background-image: linear-gradient(135deg, oklch(0.66 0.16 52), oklch(0.57 0.17 40)); }
+.soft-shadow { box-shadow: 0 1px 2px oklch(0.2 0.03 50 / 0.06), 0 8px 24px -12px oklch(0.2 0.05 50 / 0.18); }
 
 @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .fade-up { animation: fade-up 0.35s ease-out both; }

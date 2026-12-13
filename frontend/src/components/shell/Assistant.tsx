@@ -100,6 +100,7 @@ export function Assistant(p: Props) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Type a command or question…"
+              aria-label="Message the assistant"
               className="h-10 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button type="submit" disabled={!text.trim() || p.busy} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground hover:text-foreground disabled:opacity-40">

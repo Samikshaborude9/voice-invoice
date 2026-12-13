@@ -1,4 +1,4 @@
-# VoiceBill: Hackathon Pitch Script
+# CounterTalk: Hackathon Pitch Script
 
 **Total time:** about 5 minutes (3 min talk + 2 min live demo), then Q&A
 **Format:** each section has **[SLIDE]** (what goes on screen), **SAY** (what you speak) and **DO** (demo actions).
@@ -10,6 +10,8 @@
 - [ ] Backend running: `cd backend && uvicorn app.main:app --reload` (port 8010)
 - [ ] Frontend running: `cd frontend && npm run dev` (port 5180), open in **Chrome or Edge**
 - [ ] Logged in, a **new empty sales bill** open, microphone permission already allowed
+- [ ] **Conversation mode on** (button under the mic) so the whole bill is one spoken conversation, hands off the keyboard
+- [ ] Dashboard shows the **Voice billing** tiles (time per bill, % understood). Make 3 or 4 practice bills first so the numbers are real
 - [ ] Laptop volume up so the judges hear the spoken replies
 - [ ] Backup plan: if the hall is noisy or the mic fails, **type the same commands** in the box under the mic. It uses the same pipeline, so say: *"Same engine, just typed."*
 - [ ] WhatsApp demo (optional): phone ready with the business number chat open
@@ -44,11 +46,11 @@
 
 ## 3. Solution (1:00 to 1:30)
 
-**[SLIDE]** Logo **VoiceBill**. Tagline: *"Bolo, bill bano."* (Speak, and the bill is made.)
+**[SLIDE]** Logo **CounterTalk**. Tagline: *"Bolo, bill bano."* (Speak, and the bill is made.)
 Under it: Hindi · Marathi · English · Hinglish · Devanagari
 
 **SAY:**
-> "VoiceBill is voice-first billing for Indian businesses. You speak the way you normally talk, in Hindi, Marathi, English or a mix, and VoiceBill builds a proper GST sales or purchase bill live on the screen.
+> "CounterTalk is voice-first billing for Indian businesses. You speak the way you normally talk, in Hindi, Marathi, English or a mix, and CounterTalk builds a proper GST sales or purchase bill live on the screen.
 >
 > It checks every customer and product against your own catalog. If something is unclear it asks a short question, and it **never saves anything until you say Yes, Haan or Ho.**
 >
@@ -58,10 +60,10 @@ Under it: Hindi · Marathi · English · Hinglish · Devanagari
 
 ## 4. Live demo (1:30 to 3:30)
 
-**[SCREEN]** Switch to the app: VoiceBill with an empty sales bill.
+**[SCREEN]** Switch to the app: CounterTalk with an empty sales bill.
 
 ### Step 1: Pick the customer
-**DO:** Press the mic and say: **"Rahul ke liye sales bill banao"**
+**DO:** Turn on **Conversation mode** (or press Space) and say: **"Rahul ke liye sales bill banao"**. From here on, don't touch the laptop: the mic reopens by itself after every reply.
 **SAY (while it updates):**
 > "It picked the customer Rahul Patil from the catalog and replied out loud in the language I used."
 
@@ -83,8 +85,10 @@ Under it: Hindi · Marathi · English · Hinglish · Devanagari
 **SAY:**
 > "Mistakes happen at a busy counter, so every command can be undone, by voice."
 
+> If it talks too long, just tap the mic (or press Space) and speak: it stops and listens. That's barge-in, like talking to a person.
+
 ### Step 5: Save safely
-**DO:** Say: **"Save"**, wait for the summary, then say **"Haan"**
+**DO:** Say: **"Save"**, wait for the summary, then say **"Haan"**. Then say **"Bas"** to end the conversation.
 **SAY:**
 > "Before saving it reads the summary back. Only after a clear *Haan* does it save, give a proper bill number like **SB/26-27/0001**, and reduce stock, picking the batch that expires first."
 
@@ -93,10 +97,13 @@ Under it: Hindi · Marathi · English · Hinglish · Devanagari
 **SAY:**
 > "The owner can also ask questions about the business in plain language: today's sales, who owes money, how much stock is left."
 
-### Step 7 (optional): WhatsApp
-**DO:** Show the phone and send a voice note or text: *"Nexa 2 nag, 200 rupaye each"*
+### Step 7: WhatsApp, the agent in your pocket
+**DO:** On the phone, send a **voice note**: *"Rahul ke liye Urea 2 bag 270 rupaye"*, then voice notes *"save"* and *"haan"*.
 **SAY:**
-> "And because every shopkeeper already uses WhatsApp, the same engine works there too. Send a voice note and the bill gets built."
+> "Every shopkeeper already uses WhatsApp, so the same agent lives there too. I speak a voice note and it answers with a voice note."
+
+**DO:** Show the **PDF bill** that arrives in the chat, then send: *"Rahul ko payment reminder bhejo"*.
+> "Once it's saved, the PDF bill arrives, ready to forward to the customer. And collecting udhaar is one sentence: it works out what Rahul owes and hands me a ready-to-send reminder."
 
 ---
 
@@ -159,12 +166,13 @@ Under it: Hindi · Marathi · English · Hinglish · Devanagari
 - **≥ 90%** of common commands understood
 - **≥ 80%** of testers prefer voice over typing
 
-Next: PDF invoices and WhatsApp share · per-shop accounts and roles · more languages (Gujarati, Tamil, Telugu) · offline speech
+Done this week: hands-free conversation mode, natural Indian voice, WhatsApp voice-note replies, PDF bills and udhaar reminders on WhatsApp, live voice-quality metrics.
+Next: per-shop accounts and roles · more languages (Gujarati, Tamil, Telugu) · offline speech
 
 **SAY:**
 > "Our goal for a pilot with 50 to 100 shops is to cut billing time in half and have most testers choose voice over typing.
 >
-> Next we're adding printable PDF invoices, sharing bills on WhatsApp, multi-shop accounts, and more Indian languages.
+> And we measure it: the dashboard shows the real time per bill and how many commands were understood. Next we're adding multi-shop accounts and more Indian languages.
 >
 > Billing should follow the way India talks, not the other way round. **Bolo, bill bano.** Thank you!"
 
@@ -188,7 +196,7 @@ Next: PDF invoices and WhatsApp share · per-shop accounts and roles · more lan
 > "Not yet. Browser speech recognition needs internet and Chrome or Edge. Offline speech is on the roadmap."
 
 **Q: How is this different from Tally / Vyapar / existing billing apps?**
-> "Those are form-first and English-first, and voice is at most a search box. VoiceBill is voice-first: a whole bill, including multi-action sentences, clarifying questions and confirmation, can be done without touching the keyboard, and it also works on WhatsApp."
+> "Those are form-first and English-first, and voice is at most a search box. CounterTalk is voice-first: a whole bill, including multi-action sentences, clarifying questions and confirmation, can be done without touching the keyboard, and it also works on WhatsApp."
 
 **Q: Is the data secure? Multi-user?**
 > "There's login today. Per-shop data separation and owner/staff roles are next on our roadmap."

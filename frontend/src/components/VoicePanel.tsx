@@ -4,9 +4,11 @@ import {
   CheckCircle2,
   HelpCircle,
   Keyboard,
+  Lightbulb,
   Loader2,
   Mic,
   MicOff,
+  MessagesSquare,
   Send,
   Square,
   Volume2,
@@ -61,14 +63,18 @@ interface Props {
   speaking: boolean
   speakEnabled: boolean
   onToggleSpeak: () => void
+  handsFree: boolean
+  onToggleHandsFree: () => void
   onMic: () => void
   onCommand: (text: string) => void
+  /** Several commands in a row went nowhere: show "You can say…" help next to the mic. */
+  struggling?: boolean
 }
 
 export function VoicePanel(p: Props) {
   const [typed, setTyped] = useState('')
   const pending = p.invoice.pending
-  const status = p.listening ? 'listening' : p.busy ? 'working' : 'idle'
+  const status = p.listening ? 'listening' : p.busy ? 'working' : p.speaking ? 'speaking' : 'idle'
 
   const submit = () => {
     const text = typed.trim()
@@ -83,6 +89,7 @@ export function VoicePanel(p: Props) {
         {/* ---------- microphone ---------- */}
         <div className="flex flex-col items-center gap-3">
           <div className="relative flex h-28 w-28 items-center justify-center">
+            {status === 'speaking' && <span className="absolute inset-1 animate-pulse rounded-full bg-emerald-500/25" />}
             {p.listening && (
               <>
                 <span className="mic-ring absolute inset-0 rounded-full bg-primary/40" />
@@ -94,7 +101,7 @@ export function VoicePanel(p: Props) {
               onClick={p.onMic}
               disabled={p.busy && !p.listening}
               aria-pressed={p.listening}
-              aria-label={p.listening ? 'Stop listening' : 'Start speaking'}
+              aria-label={p.listening ? 'Stop listening' : p.speaking ? 'Interrupt and speak' : 'Start speaking'}
               className={cn(
                 'relative z-10 flex h-24 w-24 items-center justify-center rounded-full text-white shadow-xl ring-4 ring-primary/15 transition',
                 'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/50 active:scale-95 disabled:opacity-60',
@@ -122,7 +129,17 @@ export function VoicePanel(p: Props) {
                   ))}
                 </span>
               )}
-              {status === 'listening' ? 'Listening...' : status === 'working' ? 'Working on it...' : 'Tap the mic and speak'}
+              {status === 'listening'
+                ? 'Listening...'
+                : status === 'working'
+                  ? 'Working on it...'
+                  : status === 'speaking'
+                    ? p.handsFree
+                      ? 'Speaking... (tap to interrupt)'
+                      : 'Speaking...'
+                    : p.handsFree
+                      ? 'Conversation mode: tap the mic or press Space'
+                      : 'Tap the mic (or press Space) and speak'}
             </p>
             <p className="mx-auto mt-2 min-h-10 max-w-md rounded-2xl bg-muted/70 px-4 py-2 text-sm text-muted-foreground">
               {status === 'listening'
@@ -138,10 +155,27 @@ export function VoicePanel(p: Props) {
               Auto detect listens for Hindi + English. Choose Marathi at the top to speak Marathi.
             </p>
           )}
-          <Button variant="ghost" size="sm" onClick={p.onToggleSpeak} className="text-muted-foreground" aria-pressed={p.speakEnabled}>
-            {p.speakEnabled ? <Volume2 className="mr-1 h-4 w-4" /> : <VolumeX className="mr-1 h-4 w-4" />}
-            Voice replies {p.speakEnabled ? 'on' : 'off'}
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            <Button
+              variant={p.handsFree ? 'default' : 'outline'}
+              size="sm"
+              onClick={p.onToggleHandsFree}
+              aria-pressed={p.handsFree}
+              title="The mic opens again after every reply. Say 'bas' or 'stop' to end."
+            >
+              <MessagesSquare className="mr-1 h-4 w-4" />
+              Conversation mode {p.handsFree ? 'on' : 'off'}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={p.onToggleSpeak} className="text-muted-foreground" aria-pressed={p.speakEnabled}>
+              {p.speakEnabled ? <Volume2 className="mr-1 h-4 w-4" /> : <VolumeX className="mr-1 h-4 w-4" />}
+              Voice replies {p.speakEnabled ? 'on' : 'off'}
+            </Button>
+          </div>
+          {p.handsFree && (
+            <p className="max-w-xs text-center text-xs text-muted-foreground">
+              Talk through the whole bill without touching anything. Say <b>"bas"</b> or <b>"stop"</b> to end.
+            </p>
+          )}
         </div>
 
         {/* ---------- microphone problems ---------- */}
@@ -149,6 +183,29 @@ export function VoicePanel(p: Props) {
           <div role="alert" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
             <Keyboard className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{MIC_ERRORS[p.micError ?? 'unsupported']}</span>
+          </div>
+        )}
+
+        {/* ---------- recovery help after repeated misses ---------- */}
+        {p.struggling && !pending && !p.listening && (
+          <div className="fade-up rounded-xl border border-primary/30 bg-accent/60 p-3 text-sm">
+            <p className="flex items-center gap-1.5 font-medium text-accent-foreground">
+              <Lightbulb className="h-4 w-4" /> Having trouble? You can say…
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {EXAMPLES.slice(0, 4).map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  disabled={p.busy}
+                  onClick={() => p.onCommand(e)}
+                  className="min-h-10 rounded-full border bg-background px-3 py-2 text-xs transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                >
+                  “{e}”
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Speak close to the phone, one item at a time, or type the command below.</p>
           </div>
         )}
 
@@ -193,7 +250,7 @@ export function VoicePanel(p: Props) {
               type="button"
               disabled={p.busy}
               onClick={() => p.onCommand(e)}
-              className="rounded-full border bg-background px-3 py-1.5 text-xs text-muted-foreground transition hover:-translate-y-px hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="min-h-10 rounded-full border bg-background px-3 py-2 text-xs text-muted-foreground transition hover:-translate-y-px hover:border-primary hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               {e}
             </button>
@@ -222,7 +279,9 @@ function MessageRow({ kind, text }: ReplyMessage) {
 
 function PendingCard({ invoice, busy, onCommand }: { invoice: Invoice; busy: boolean; onCommand: (t: string) => void }) {
   const pending = invoice.pending!
-  const choose = pending.kind === 'product' || pending.kind === 'party' || pending.kind === 'batch'
+  const choose = pending.kind === 'product' || pending.kind === 'party' || pending.kind === 'batch' || pending.kind === 'receipt_party'
+  const yesLabel = { confirm_save: 'Yes, save bill', confirm_delete: 'Yes, delete', receipt_confirm: 'Yes, save', receipt_reverse: 'Yes, reverse' } as const
+  const yesNo = pending.kind in yesLabel ? yesLabel[pending.kind as keyof typeof yesLabel] : null
   return (
     <div className="fade-up rounded-xl border-2 border-amber-300 bg-amber-50/60 p-3 dark:border-amber-700 dark:bg-amber-950/30">
       <p className="mb-2 flex items-start gap-2 text-sm font-semibold text-amber-950 dark:text-amber-100">
@@ -245,10 +304,10 @@ function PendingCard({ invoice, busy, onCommand }: { invoice: Invoice; busy: boo
               {n}
             </Button>
           ))}
-        {(pending.kind === 'confirm_save' || pending.kind === 'confirm_delete') && (
+        {yesNo && (
           <>
             <Button className="h-11 px-6" disabled={busy} onClick={() => onCommand('Yes')}>
-              {pending.kind === 'confirm_save' ? 'Yes, save bill' : 'Yes, delete'}
+              {yesNo}
             </Button>
             <Button variant="outline" className="h-11 bg-background px-6" disabled={busy} onClick={() => onCommand('No')}>
               No

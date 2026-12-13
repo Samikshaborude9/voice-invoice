@@ -221,6 +221,27 @@ class SetLocation(BaseModel):
     name: str = Field(min_length=1)
 
 
+class RecordReceipt(BaseModel):
+    """Udhaar: money received from a party ('Ramesh ne 500 diye') or paid to one ('Patil ko 2000 diye').
+    Always read back and saved only after a yes."""
+
+    type: Literal["record_receipt"] = "record_receipt"
+    direction: Literal["received", "paid"]
+    party: str = Field(min_length=1)  # spoken name, resolved against customers / suppliers
+    amount: float = Field(gt=0)
+    mode: Literal["CASH", "UPI", "BANK"] = "CASH"
+    role: Literal["customer", "supplier"] | None = None
+    narration: str | None = None
+    party_id: int | None = None  # set once the name is resolved (after a "which one?" answer)
+
+
+class ReverseReceipt(BaseModel):
+    """Reverse the last receipt / payment (optionally of one party). Confirmed with a yes first."""
+
+    type: Literal["reverse_receipt"] = "reverse_receipt"
+    party: str | None = None
+
+
 Action = Annotated[
     Union[
         SetBillType,
@@ -254,6 +275,8 @@ Action = Annotated[
         Ask,
         FirmUpdate,
         FindInvoices,
+        RecordReceipt,
+        ReverseReceipt,
     ],
     Field(discriminator="type"),
 ]

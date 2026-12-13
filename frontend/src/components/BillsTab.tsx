@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { IndianRupee, Receipt, Undo2 } from 'lucide-react'
+import { IndianRupee, Receipt, Search, Undo2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
@@ -17,8 +18,11 @@ const TYPE_LABEL = {
   PURCHASE_RETURN: 'Purchase return',
 } as const
 
-export function BillsTab({ refreshKey, onReturn }: { refreshKey: number; onReturn: (inv: Invoice) => void }) {
+export function BillsTab({ refreshKey, onReturn, query = '' }: { refreshKey: number; onReturn: (inv: Invoice) => void; query?: string }) {
   const [rows, setRows] = useState<InvoiceSummary[] | null>(null)
+  const [q, setQ] = useState(query)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setQ(query), [query])
   const [open, setOpen] = useState<Invoice | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,6 +52,11 @@ export function BillsTab({ refreshKey, onReturn }: { refreshKey: number; onRetur
       </Card>
     )
 
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  const shown = rows.filter((r) => {
+    const hay = `${r.bill_number ?? ''} ${r.party_name ?? ''} ${TYPE_LABEL[r.bill_type]}`.toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
   const total = rows.reduce((sum, r) => sum + (r.bill_type.endsWith('_RETURN') ? -r.grand_total : r.grand_total), 0)
 
   return (
@@ -56,6 +65,10 @@ export function BillsTab({ refreshKey, onReturn }: { refreshKey: number; onRetur
         <StatCard icon={<Receipt className="h-5 w-5" />} label="Saved bills" value={String(rows.length)} />
         <StatCard icon={<IndianRupee className="h-5 w-5" />} label="Total value" value={money(total)} />
       </div>
+      <label className="relative block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by bill no. or party" aria-label="Search saved bills" className="h-10 pl-9" />
+      </label>
       <Card className="soft-shadow rounded-2xl">
         <CardContent className="p-0">
           <Table>
@@ -70,7 +83,7 @@ export function BillsTab({ refreshKey, onReturn }: { refreshKey: number; onRetur
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <TableRow
                   key={r.id}
                   tabIndex={0}

@@ -6,6 +6,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, object_session
 
@@ -260,6 +261,7 @@ def _voice_out(reply) -> VoiceOut:
         actions=reply.actions,
         listen_again=reply.listen_again,
         master_changed=reply.master_changed,
+        receipt_changed=reply.receipt_changed,
     )
 
 
@@ -268,7 +270,7 @@ async def transcribe_audio(request: Request) -> dict:
     """Speech-to-text fallback for browsers without Web Speech API. Body = raw recorded audio."""
     from fastapi.concurrency import run_in_threadpool
 
-    from app.services.whatsapp_service import transcribe
+    from app.services.speech import transcribe
 
     audio = await request.body()
     if not audio or len(audio) > 10_000_000:
@@ -282,6 +284,27 @@ async def transcribe_audio(request: Request) -> dict:
     except Exception as exc:  # provider error: keep the API usable
         raise HTTPException(502, "Transcription failed") from exc
     return {"text": text}
+
+
+class TtsIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1500)
+    lang: Literal["en", "hi", "mr"] = "en"
+
+
+@protected.post("/tts", responses={200: {"content": {"audio/mpeg": {}}}})
+async def text_to_speech(body: TtsIn) -> Response:
+    """The assistant's reply as natural speech (mp3). 503 = not configured: the app then uses the browser voice."""
+    from fastapi.concurrency import run_in_threadpool
+
+    from app.services.speech import synthesize
+
+    try:
+        audio = await run_in_threadpool(synthesize, body.text, body.lang)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except Exception as exc:  # provider error: the app falls back to the browser voice
+        raise HTTPException(502, "Speech failed") from exc
+    return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 @protected.post("/invoices/{invoice_id}/voice", response_model=VoiceOut)
@@ -342,9 +365,13 @@ from app.api_masters import masters  # noqa: E402
 from app.api_whatsapp import whatsapp  # noqa: E402
 from app.api_auth import auth  # noqa: E402
 from app.api_dashboard import dashboard  # noqa: E402
+from app.api_receipts import receipts  # noqa: E402
+from app.api_agent import agent  # noqa: E402
 
 router.include_router(protected)
 router.include_router(masters)
 router.include_router(whatsapp)
 router.include_router(auth)
 router.include_router(dashboard)
+router.include_router(receipts)
+router.include_router(agent)

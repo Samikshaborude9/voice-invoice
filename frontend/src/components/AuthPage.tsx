@@ -99,7 +99,7 @@ export function AuthPage() {
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
             <AudioLines className="h-5 w-5" />
           </span>
-          <span className="text-xl font-semibold tracking-tight">VoiceBill</span>
+          <span className="text-xl font-semibold tracking-tight">CounterTalk</span>
         </div>
 
         <div className="relative space-y-10">
@@ -124,7 +124,7 @@ export function AuthPage() {
           </ul>
         </div>
 
-        <p className="relative text-xs text-white/40">© {new Date().getFullYear()} VoiceBill</p>
+        <p className="relative text-xs text-white/40">© {new Date().getFullYear()} CounterTalk</p>
       </aside>
 
       {/* Form panel */}
@@ -134,7 +134,7 @@ export function AuthPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <AudioLines className="h-5 w-5" />
             </span>
-            <span className="text-lg font-semibold">VoiceBill</span>
+            <span className="text-lg font-semibold">CounterTalk</span>
           </div>
 
           <div className="space-y-1.5">

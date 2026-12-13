@@ -1,4 +1,4 @@
-# VoiceBill — voice-first billing for Indian businesses
+# CounterTalk — voice-first billing for Indian businesses
 
 Create **sales and purchase bills by speaking** Hindi, Marathi, English or a mix. The app understands
 customers, products, quantity, rate, GST, discount and freight, checks them against your catalog, asks a

@@ -89,8 +89,12 @@ def answer(db: Session, text: str) -> str | None:
         party = _mentioned(db, text, Party, "name")
         if party is not None:
             owed = InvoiceService(db).outstanding(party)
-            verb = "owes you" if party.party_type == "CUSTOMER" else "you owe"
-            return f"{party.name} {verb} {money(abs(owed))}." if owed else f"{party.name} has nothing outstanding."
+            if not owed:
+                return f"{party.name} has nothing outstanding."
+            customer = party.party_type == "CUSTOMER"
+            if owed < 0:  # paid ahead (receipts beyond the dues)
+                return f"{party.name} has {money(-owed)} advance with you." if customer else f"You have paid {party.name} {money(-owed)} in advance."
+            return f"{party.name} owes you {money(owed)}." if customer else f"You owe {party.name} {money(owed)}."
         top = debtors(db)
         if not top:
             return "Nobody owes you anything right now."
@@ -113,3 +117,100 @@ def answer(db: Session, text: str) -> str | None:
         t = totals(db, start, today)
         return f"Sales {label}: {money(t.revenue)}." if sales else f"Purchases {label}: {money(t.purchases)}."
     return None
+
+
+# ---------------------------------------------------------------------- dashboard charts
+def _dec(v) -> Decimal:
+    return Decimal(str(v or 0))
+
+
+def _bucket(d: date, granularity: str) -> date:
+    if granularity == "month":
+        return d.replace(day=1)
+    if granularity == "week":
+        return d - timedelta(days=d.weekday())
+    return d
+
+
+def analytics(db: Session, start: date, end: date, granularity: str = "day") -> dict:
+    """Everything the dashboard charts need for [start, end]. Saved bills only; returns are subtracted."""
+    from app.models import InvoiceItem, Receipt
+
+    invoices = db.scalars(
+        select(Invoice).where(Invoice.status == "SAVED", Invoice.bill_date >= start, Invoice.bill_date <= end)
+    ).all()
+    sign = {"SALES": ("s", 1), "SALES_RETURN": ("s", -1), "PURCHASE": ("p", 1), "PURCHASE_RETURN": ("p", -1)}
+
+    trend: dict[date, dict[str, Decimal]] = {}
+    mix = {"cash": Decimal(0), "bank": Decimal(0), "credit": Decimal(0)}
+    by_party: dict[str, Decimal] = {}
+    sales_ids = []
+    for inv in invoices:
+        if inv.bill_type not in sign:
+            continue
+        side, sgn = sign[inv.bill_type]
+        row = trend.setdefault(_bucket(inv.bill_date, granularity), {"s": Decimal(0), "p": Decimal(0)})
+        row[side] += sgn * _dec(inv.grand_total)
+        if inv.bill_type == "SALES":
+            mix["cash"] += _dec(inv.cash_paid)
+            mix["bank"] += _dec(inv.bank_paid)
+            mix["credit"] += _dec(inv.credit_amount)
+            by_party[inv.party_name or "Walk-in"] = by_party.get(inv.party_name or "Walk-in", Decimal(0)) + _dec(inv.grand_total)
+            sales_ids.append(inv.id)
+
+    items: dict[str, Decimal] = {}
+    if sales_ids:
+        for name, amount in db.execute(
+            select(InvoiceItem.product_name, InvoiceItem.line_total).where(InvoiceItem.invoice_id.in_(sales_ids))
+        ):
+            items[name] = items.get(name, Decimal(0)) + _dec(amount)
+
+    def top(d: dict[str, Decimal]) -> list[dict]:
+        return [{"name": k, "amount": float(v)} for k, v in sorted(d.items(), key=lambda kv: kv[1], reverse=True)[:8]]
+
+    cash: dict[date, dict[str, Decimal]] = {}
+    for r in db.scalars(
+        select(Receipt).where(Receipt.status == "ACTIVE", Receipt.receipt_date >= start, Receipt.receipt_date <= end)
+    ):
+        row = cash.setdefault(_bucket(r.receipt_date, granularity), {"in": Decimal(0), "out": Decimal(0)})
+        row["in" if r.direction == "RECEIVED" else "out"] += _dec(r.amount)
+
+    low = db.scalars(
+        select(Product).where(Product.is_active.is_(True), Product.stock_qty <= Product.reorder_level, Product.reorder_level > 0)
+        .order_by(Product.stock_qty).limit(8)
+    ).all()
+
+    return {
+        "from": start.isoformat(), "to": end.isoformat(), "granularity": granularity,
+        "trend": [{"bucket": b.isoformat(), "sales": float(v["s"]), "purchases": float(v["p"]), "net": float(v["s"] - v["p"])}
+                  for b, v in sorted(trend.items())],
+        "top_items": top(items),
+        "top_customers": top(by_party),
+        "payment_mix": {k: float(v) for k, v in mix.items()},
+        "cash_flow": [{"bucket": b.isoformat(), "received": float(v["in"]), "paid": float(v["out"])} for b, v in sorted(cash.items())],
+        "low_stock": [{"name": p.name, "stock": float(p.stock_qty), "unit": p.unit, "reorder_level": float(p.reorder_level)} for p in low],
+        "aging": receivables_aging(db),
+    }
+
+
+def receivables_aging(db: Session) -> list[dict]:
+    """What customers owe, by age of the credit bills still unpaid (newest bills are assumed unpaid first)."""
+    today = date.today()
+    labels = ["0-30", "31-60", "61-90", "90+"]
+    out = [Decimal(0)] * 4
+    for party, owed in debtors(db, limit=10_000):
+        remaining = owed
+        bills = db.execute(
+            select(Invoice.bill_date, Invoice.credit_amount)
+            .where(Invoice.party_id == party.id, Invoice.bill_type == "SALES", Invoice.status == "SAVED", Invoice.credit_amount > 0)
+            .order_by(Invoice.bill_date.desc())
+        ).all()
+        for bill_date, credit in bills:
+            if remaining <= 0:
+                break
+            part = min(remaining, _dec(credit))
+            age = (today - bill_date).days
+            out[0 if age <= 30 else 1 if age <= 60 else 2 if age <= 90 else 3] += part
+            remaining -= part
+        out[3] += max(remaining, Decimal(0))  # opening balance: older than any bill we hold
+    return [{"label": l, "amount": float(v)} for l, v in zip(labels, out)]

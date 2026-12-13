@@ -248,6 +248,22 @@ MESSAGES.update(SALES_MESSAGES)
 from app.services.messages_master import ENTITY_LABEL, FIELD_NAMES, MASTER_MESSAGES  # noqa: E402
 
 MESSAGES.update(MASTER_MESSAGES)
+from app.services.messages_receipt import MODE_WORDS, RECEIPT_MESSAGES  # noqa: E402
+
+MESSAGES.update(RECEIPT_MESSAGES)
+
+
+def mode_word(mode: str, lang: str) -> str:
+    return MODE_WORDS.get(mode, MODE_WORDS["CASH"])[lang_or_en(lang)]
+
+
+def balance_text(party_type: str, balance: float, lang: str) -> str:
+    """'₹1,200 still due' / 'nothing due' / '₹300 advance with you' from the party's balance."""
+    who = "customer" if party_type == "CUSTOMER" else "supplier"
+    if abs(balance) < 0.005:
+        return t("rc_bal_clear", lang)
+    kind = "due" if balance > 0 else "advance"
+    return t(f"rc_bal_{who}_{kind}", lang, v=money(abs(balance)))
 
 
 def tax_label(tax_type: str, lang: str) -> str:

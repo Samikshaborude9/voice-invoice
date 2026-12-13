@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -88,4 +89,122 @@ def summary(db: Session = Depends(get_db)) -> dict:
         "new_customers": {"month": new_customers, "year": ytd_new, "change": new_customers - last_new},
         "checklist": checklist,
         "top_debtors": top,
+    }
+
+
+@dashboard.get("/reports/summary")
+def report_summary(
+    kind: Literal["sales", "purchase"] = "sales",
+    start: date | None = Query(default=None, alias="from"),
+    end: date | None = Query(default=None, alias="to"),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Saved sales or purchase bills in a date range (by bill date): net total, per-day totals and the bills."""
+    today = date.today()
+    end = end or today
+    start = start or end.replace(day=1)
+    if start > end:
+        raise HTTPException(status_code=422, detail="'from' must be on or before 'to'.")
+    if (end - start).days > 366 * 2:
+        raise HTTPException(status_code=422, detail="Choose a range of two years or less.")
+    main, ret = ("SALES", "SALES_RETURN") if kind == "sales" else ("PURCHASE", "PURCHASE_RETURN")
+    rows = db.scalars(
+        select(Invoice)
+        .where(Invoice.status == "SAVED", Invoice.bill_type.in_([main, ret]), Invoice.bill_date >= start, Invoice.bill_date <= end)
+        .order_by(Invoice.bill_date.desc(), Invoice.bill_number.desc())
+    ).all()
+    gross = sum((Decimal(str(r.grand_total)) for r in rows if r.bill_type == main), Decimal(0))
+    returns = sum((Decimal(str(r.grand_total)) for r in rows if r.bill_type == ret), Decimal(0))
+    per_day: dict[date, Decimal] = {}
+    for r in rows:
+        sign = 1 if r.bill_type == main else -1
+        per_day[r.bill_date] = per_day.get(r.bill_date, Decimal(0)) + sign * Decimal(str(r.grand_total))
+    return {
+        "kind": kind,
+        "from": start.isoformat(),
+        "to": end.isoformat(),
+        "gross": float(gross),
+        "returns": float(returns),
+        "net": float(gross - returns),
+        "bill_count": sum(1 for r in rows if r.bill_type == main),
+        "return_count": sum(1 for r in rows if r.bill_type == ret),
+        "days": [{"date": d.isoformat(), "total": float(v)} for d, v in sorted(per_day.items())],
+        "bills": [
+            {
+                "id": str(r.id),
+                "bill_number": r.bill_number,
+                "bill_type": r.bill_type,
+                "party_name": r.party_name,
+                "bill_date": r.bill_date.isoformat(),
+                "grand_total": float(r.grand_total),
+                "item_count": len(r.items),
+            }
+            for r in rows[:500]
+        ],
+    }
+
+
+@dashboard.get("/dashboard/analytics")
+def analytics(
+    start: date | None = Query(default=None, alias="from"),
+    end: date | None = Query(default=None, alias="to"),
+    granularity: Literal["day", "week", "month"] = "day",
+    db: Session = Depends(get_db),
+) -> dict:
+    """Chart data for the dashboard: trend, top items/customers, payment mix, cash flow, low stock, receivables aging."""
+    end = end or date.today()
+    start = start or end - timedelta(days=29)
+    if start > end:
+        raise HTTPException(status_code=422, detail="'from' must be on or before 'to'.")
+    if (end - start).days > 366 * 2:
+        raise HTTPException(status_code=422, detail="Choose a range of two years or less.")
+    return insights.analytics(db, start, end, granularity)
+
+
+@dashboard.get("/dashboard/voice-metrics")
+def voice_metrics(days: int = 30, db: Session = Depends(get_db)) -> dict:
+    """How well voice billing works, from command_log: % understood, voice share, rules vs LLM, time per bill."""
+    from statistics import median
+
+    from app.models import CommandLog
+
+    since = date.today() - timedelta(days=max(1, min(days, 365)))
+    rows = db.execute(
+        select(CommandLog.result_status, CommandLog.source, CommandLog.parser).where(func.date(CommandLog.created_at) >= since)
+    ).all()
+    total = len(rows)
+    understood = sum(1 for r in rows if r.result_status not in ("unclear", "error"))
+    voice = sum(1 for r in rows if r.source == "voice")
+    by_rules = sum(1 for r in rows if r.parser == "rules")
+
+    # Time per bill = first command on the bill -> saved. Drafts open early, so the draft's own created_at would overstate it.
+    first_cmd = (
+        select(CommandLog.invoice_id, func.min(CommandLog.created_at).label("start")).group_by(CommandLog.invoice_id).subquery()
+    )
+    spans = db.execute(
+        select(first_cmd.c.start, Invoice.saved_at)
+        .join(Invoice, Invoice.id == first_cmd.c.invoice_id)
+        .where(Invoice.status == "SAVED", Invoice.saved_at.is_not(None), func.date(Invoice.saved_at) >= since)
+    ).all()
+    seconds = []
+    for start, saved_at in spans:
+        if start.tzinfo is None and saved_at.tzinfo is not None:  # SQLite returns naive times
+            saved_at = saved_at.replace(tzinfo=None)
+        if saved_at.tzinfo is None and start.tzinfo is not None:
+            start = start.replace(tzinfo=None)
+        took = (saved_at - start).total_seconds()
+        if 0 < took < 30 * 60:  # a bill left open for hours is not billing time
+            seconds.append(took)
+
+    def pct(part: int) -> float | None:
+        return round(part * 100 / total, 1) if total else None
+
+    return {
+        "days": days,
+        "commands": total,
+        "understood_pct": pct(understood),
+        "voice_pct": pct(voice),
+        "rules_pct": pct(by_rules),
+        "bills_timed": len(seconds),
+        "median_seconds_per_bill": round(median(seconds)) if seconds else None,
     }

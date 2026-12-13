@@ -1,4 +1,4 @@
-# VoiceBill — PRD (prototype scope)
+# CounterTalk — PRD (prototype scope)
 
 **Problem.** Small Indian businesses lose time and make errors typing bills (customer, product, qty, price, GST, discount).
 **Solution.** Create sales/purchase bills by speaking Hindi, Marathi, English or a mix; review live; save only after explicit confirmation.

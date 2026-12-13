@@ -26,6 +26,7 @@ from app.intelligence.master_parser import parse as master_parse, parse_location
 from app.intelligence.matching import match_option_by_text, match_party, match_product
 from app.intelligence.normalizer import detect_language_strict, normalize
 from app.intelligence.rule_parser import parse as rule_parse
+from app.intelligence.rule_parser_pay import parse_receipt
 from app.models import CommandLog, Invoice, InvoiceItem, Party, Product, StockBatch
 from app.services import messages as M
 from app.services import returns_service as R
@@ -33,6 +34,7 @@ from app.services import agent_tools as tools
 from app.services import stock_service as stock
 from app.services.invoice_service import RETURN_TYPES, BillError, InvoiceService
 from app.services.master_voice import MasterVoice
+from app.services.receipt_voice import PENDING_KINDS as RECEIPT_KINDS, ReceiptVoice
 from app.services.invoice_math import d
 
 QUESTION_KINDS = {"product", "party", "quantity", "batch"}
@@ -51,6 +53,7 @@ class Run:
     messages: list[Message] = field(default_factory=list)
     changed: bool = False
     master_changed: bool = False  # a master record (product, customer, ...) was created / edited / removed
+    receipt_changed: bool = False  # a receipt / payment was saved or reversed (party balances moved)
     status: str = "ok"  # ok | clarify | confirm | unclear | error | saved | deleted
     forced_product_id: int | None = None
     forced_line_id: uuid.UUID | None = None  # manual form edits name the exact bill line
@@ -71,6 +74,7 @@ class Reply:
     actions: list[dict]
     listen_again: bool
     master_changed: bool = False
+    receipt_changed: bool = False
 
     @property
     def speak(self) -> str:
@@ -86,6 +90,7 @@ class VoiceEngine:
         self.db = db
         self.svc = InvoiceService(db)
         self.masters = MasterVoice(db)
+        self.receipts = ReceiptVoice(db)
         self._products: list[Product] | None = None
 
     # ================================================================== public API
@@ -104,8 +109,8 @@ class VoiceEngine:
         parser = "none"
         from_master = False
         if norm.text.strip():
-            master = None
-            if not invoice.pending or invoice.pending.get("kind") != "master_confirm":
+            master = parse_receipt(norm.text, text)
+            if master is None and (not invoice.pending or invoice.pending.get("kind") != "master_confirm"):
                 master = master_parse(norm.text, text)
                 if master is None:
                     master = self._agent_rules(invoice, text, norm.text)
@@ -167,6 +172,7 @@ class VoiceEngine:
             actions=[a.model_dump(exclude_none=True) for a in actions],
             listen_again=listen_again,
             master_changed=run.master_changed,
+            receipt_changed=run.receipt_changed,
         )
 
     # ================================================================== manual (form) edits
@@ -308,6 +314,9 @@ class VoiceEngine:
         kind = pending.get("kind")
         first = actions[0] if actions else None
         lang = run.lang
+
+        if kind in RECEIPT_KINDS:
+            return self.receipts.answer(run, invoice, pending, actions, raw)
 
         if kind in QUESTION_KINDS:
             if isinstance(first, A.No):
@@ -457,6 +466,8 @@ class VoiceEngine:
             A.Ask: self._ask_question,
             A.FirmUpdate: self._master,
             A.FindInvoices: self._find_invoices,
+            A.RecordReceipt: self._record_receipt,
+            A.ReverseReceipt: self._reverse_receipt,
         }.get(type(action))
         if handler is None:
             if isinstance(action, A.Undo):
@@ -532,6 +543,14 @@ class VoiceEngine:
     def _ask_question(self, run: Run, invoice: Invoice, action: A.Ask, rest) -> str:
         answer = tools.answer(self.db, action.text)
         run.say("success" if answer else "error", answer or M.t("unclear", run.lang))
+        return "stop"
+
+    def _record_receipt(self, run: Run, invoice: Invoice, action: A.RecordReceipt, rest) -> str:
+        self.receipts.propose(run, invoice, action)
+        return "stop"
+
+    def _reverse_receipt(self, run: Run, invoice: Invoice, action: A.ReverseReceipt, rest) -> str:
+        self.receipts.propose_reverse(run, invoice, action)
         return "stop"
 
     def _find_invoices(self, run: Run, invoice: Invoice, action: A.FindInvoices, rest) -> str:
@@ -1116,6 +1135,10 @@ class VoiceEngine:
             .order_by(CommandLog.created_at.desc())
             .limit(1)
         ).first()
+        receipt = self.receipts.undo_target(invoice, log.created_at if log else None)
+        if receipt is not None:  # the last thing done here was saving a receipt: offer to reverse it
+            self.receipts.ask_reverse(run, invoice, receipt)
+            return
         if log is None:
             run.say("error", M.t("nothing_to_undo", run.lang))
             return

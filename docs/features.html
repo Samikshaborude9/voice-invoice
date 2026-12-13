@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VoiceBill — Product Features &amp; Build Plan</title>
+<title>CounterTalk — Product Features &amp; Build Plan</title>
 <style>
   :root{--bg:#0a0a0b;--side:#0e0e10;--panel:#161618;--panel2:#1d1d20;--line:#2a2a2e;--text:#f2f2f3;--muted:#a1a1a8;--accent:#ff8a4c;--accent2:#ffb27a;--ok:#5ee0a0;--warn:#fbbf24;--bad:#fb7185}
   *{box-sizing:border-box}
@@ -64,7 +64,7 @@
 <header class="hero"><div class="wrap">
   <span class="pill">Product features &amp; build plan · draft 2</span>
   <h1>A generic billing &amp; accounts app you can <span>talk to</span></h1>
-  <p class="lead">VoiceBill is a voice-first sales, purchase and accounts app for any small business (not only agro retail). It reuses the proven business logic of SoulAgroNexus, takes its look and sidebar from Rallic, and adds a voice agent that performs every action you can do by clicking.</p>
+  <p class="lead">CounterTalk is a voice-first sales, purchase and accounts app for any small business (not only agro retail). It reuses the proven business logic of SoulAgroNexus, takes its look and sidebar from Rallic, and adds a voice agent that performs every action you can do by clicking.</p>
 </div></header>
 
 <nav><div class="wrap">
@@ -76,7 +76,7 @@
   <h2><small>1 · Decisions so far</small>What we agreed</h2>
   <div class="grid">
     <div class="card"><h4><span class="tag ok">decided</span>Generic product</h4><p>Not agro-only. No crop master, plot, consultation, or fertilizer / pesticide licence logic. Industry-specific extras can be optional add-ons later.</p></div>
-    <div class="card"><h4><span class="tag ok">decided</span>Copy logic, not call the API</h4><p>VoiceBill stays one app with its own database. We <b>port</b> SoulAgro's masters (party, ledger, account group, product, tax, units, locations) and its sales / purchase rules into it.</p></div>
+    <div class="card"><h4><span class="tag ok">decided</span>Copy logic, not call the API</h4><p>CounterTalk stays one app with its own database. We <b>port</b> SoulAgro's masters (party, ledger, account group, product, tax, units, locations) and its sales / purchase rules into it.</p></div>
     <div class="card"><h4><span class="tag ok">decided</span>Rallic for UI and sidebar</h4><p>Layout, sidebar groups, dashboard and the "Ask anything" panel follow Rallic. SoulAgro's screens are used only for field lists and rules, not for look.</p></div>
     <div class="card"><h4><span class="tag ok">decided</span>Login</h4><p>Own sign up and sign in (email + password) with OAuth (Google first). Already built. SoulAgro's customer-code login is not used.</p></div>
     <div class="card"><h4><span class="tag new">core</span>Voice agent</h4><p>The main feature. It performs the actions the app already has, from the web, from a floating assistant, and from WhatsApp.</p></div>
@@ -84,7 +84,7 @@
 </div></section>
 
 <section id="have"><div class="wrap">
-  <h2><small>2 · VoiceBill today</small>What already works</h2>
+  <h2><small>2 · CounterTalk today</small>What already works</h2>
   <div class="grid">
     <div class="card"><h4><span class="tag ok">built</span>Sales &amp; purchase by voice</h4><ul><li>Hindi, Marathi, English and mixed speech</li><li>Customer / supplier, items, qty, rate, GST, discount, free qty</li><li>Batch / expiry, stock check, payment modes, freight, round-off</li><li>Clarifying questions, undo, "Yes / Haan / Ho" before save</li></ul></div>
     <div class="card"><h4><span class="tag ok">built</span>Returns</h4><ul><li>Sales and purchase returns from a saved bill</li><li>Cancel draft</li></ul></div>
@@ -96,7 +96,7 @@
 
 <section id="port"><div class="wrap">
   <h2><small>3 · Taking SoulAgroNexus logic</small>What we copy, what we leave</h2>
-  <p>SoulAgro's rules live in <code>nest_api</code> (services and repositories, many ported from SQL Server stored procedures). We read those and re-implement them in VoiceBill's Python / Postgres code, with tests, so behaviour matches.</p>
+  <p>SoulAgro's rules live in <code>nest_api</code> (services and repositories, many ported from SQL Server stored procedures). We read those and re-implement them in CounterTalk's Python / Postgres code, with tests, so behaviour matches.</p>
   <table>
     <tr><th>Area</th><th>Copy from SoulAgro</th><th>Leave out</th></tr>
     <tr><td>Party master</td><td>Customer and supplier in one master (type C / S), GSTIN, state, credit limit, opening balance Dr/Cr, linked ledger</td><td>Sathi / consultation links</td></tr>
@@ -108,7 +108,7 @@
     <tr><td>Vouchers</td><td>Receipt, payment, journal; outstanding and ageing per party</td><td>Damage / expiry vouchers (optional later)</td></tr>
     <tr><td>Guards</td><td>Delete blocked when a record is used; audit entries on every write</td><td></td></tr>
   </table>
-  <div class="callout"><b>Honest caveat:</b> this is a port, not a copy-paste. SoulAgro is NestJS + Prisma + SQL Server; VoiceBill is FastAPI + SQLAlchemy + Postgres. Each module needs its rules read from SoulAgro's code, rebuilt, and checked against known SoulAgro outputs (same bill in, same totals out).</div>
+  <div class="callout"><b>Honest caveat:</b> this is a port, not a copy-paste. SoulAgro is NestJS + Prisma + SQL Server; CounterTalk is FastAPI + SQLAlchemy + Postgres. Each module needs its rules read from SoulAgro's code, rebuilt, and checked against known SoulAgro outputs (same bill in, same totals out).</div>
 </div></section>
 
 <section id="arch"><div class="wrap">
@@ -153,7 +153,7 @@
 
   <h3>Rallic item → our item</h3>
   <table>
-    <tr><th>Rallic sidebar item</th><th>VoiceBill</th><th>Phase</th></tr>
+    <tr><th>Rallic sidebar item</th><th>CounterTalk</th><th>Phase</th></tr>
     <tr><td>Dashboard</td><td>Dashboard (section 6)</td><td><span class="tag new">1</span></td></tr>
     <tr><td>Customers · Vendors</td><td>Customers · Suppliers (one party master, ported)</td><td><span class="tag new">1</span></td></tr>
     <tr><td>Invoices</td><td>Invoices (sales bills, by voice or form)</td><td><span class="tag new">1</span></td></tr>
@@ -243,11 +243,11 @@
     <tr><td>1</td><td>Phase 1 target user: a small shop counter (fast billing) or an office accountant (full accounts)? It changes how much of the sidebar is visible by default.</td></tr>
     <tr><td>2</td><td>Keep batch / expiry and free-quantity schemes in the generic product, or hide them behind a setting?</td></tr>
     <tr><td>3</td><td>Dark theme by default like Rallic, or light by default with dark as an option?</td></tr>
-    <tr><td>4</td><td>Product name and logo: keep "VoiceBill"?</td></tr>
+    <tr><td>4</td><td>Product name and logo: keep "CounterTalk"?</td></tr>
     <tr><td>5</td><td>Do you want the existing SoulAgro data importable (parties, items, opening balances) so a SoulAgro customer can move over?</td></tr>
   </table>
 </div></section>
 
-<footer><div class="wrap">Draft 2 · sources: VoiceBill backend and frontend, SoulAgroNexus <code>nest_api</code> and UI folder structure, three Rallic dashboard screenshots and its public page. Rallic names are used only as design inspiration.</div></footer>
+<footer><div class="wrap">Draft 2 · sources: CounterTalk backend and frontend, SoulAgroNexus <code>nest_api</code> and UI folder structure, three Rallic dashboard screenshots and its public page. Rallic names are used only as design inspiration.</div></footer>
 </body>
 </html>

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  BarChart3, BookOpen, Boxes, FileText, History, Landmark, Layers, LayoutDashboard, ReceiptText, Settings, Settings2,
+  BarChart3, BookOpen, Bot, Boxes, FileText, History, Landmark, Layers, LayoutDashboard, ReceiptText, Settings, Settings2,
   ShoppingCart, Truck, Undo2, Users, type LucideIcon,
 } from 'lucide-react'
 
 export type RouteId =
-  | 'dashboard' | 'customers' | 'invoices' | 'suppliers' | 'bills' | 'items' | 'ledgers' | 'groups' | 'saved' | 'setup' | 'settings'
+  | 'dashboard' | 'customers' | 'invoices' | 'suppliers' | 'bills' | 'receipts' | 'items' | 'ledgers' | 'groups' | 'saved' | 'setup'
+  | 'settings' | 'reports' | 'agent'
 
 export interface NavItem {
   id: RouteId | `soon:${string}`
@@ -15,7 +16,13 @@ export interface NavItem {
 }
 
 export const NAV: { heading: string; items: NavItem[] }[] = [
-  { heading: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, hint: 'Your business at a glance.' }] },
+  {
+    heading: 'Overview',
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, hint: 'Your business at a glance.' },
+      { id: 'agent', label: 'AI Agent', icon: Bot, hint: 'Ask how anything works, or tell it what to do.' },
+    ],
+  },
   {
     heading: 'Sales',
     items: [
@@ -33,7 +40,7 @@ export const NAV: { heading: string; items: NavItem[] }[] = [
       { id: 'soon:debit-notes', label: 'Debit notes', icon: Undo2, hint: 'Money a supplier is giving back.' },
     ],
   },
-  { heading: 'Banking', items: [{ id: 'soon:receipts', label: 'Receipts & payments', icon: Landmark, hint: 'Money in and money out.' }] },
+  { heading: 'Banking', items: [{ id: 'receipts', label: 'Udhaar', icon: Landmark, hint: 'Money received and paid, and who owes what.' }] },
   {
     heading: 'Accounting',
     items: [
@@ -44,7 +51,7 @@ export const NAV: { heading: string; items: NavItem[] }[] = [
       { id: 'soon:journals', label: 'Journals', icon: BookOpen, hint: 'Manual accounting entries.' },
     ],
   },
-  { heading: 'Reports', items: [{ id: 'soon:reports', label: 'Reports', icon: BarChart3, hint: 'Sales, purchases, stock, dues.' }] },
+  { heading: 'Reports', items: [{ id: 'reports', label: 'Reports', icon: BarChart3, hint: 'Sales and purchases for any period.' }] },
   {
     heading: 'Management',
     items: [
@@ -54,7 +61,7 @@ export const NAV: { heading: string; items: NavItem[] }[] = [
   },
 ]
 
-const IDS = new Set<string>(NAV.flatMap((g) => g.items.map((i) => i.id)).filter((id) => !id.startsWith('soon:')))
+export const IDS = new Set<string>(NAV.flatMap((g) => g.items.map((i) => i.id)).filter((id) => !id.startsWith('soon:')))
 
 function read(): RouteId {
   const h = window.location.hash.replace(/^#\/?/, '')
