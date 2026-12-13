@@ -78,7 +78,14 @@ async def receive(request: Request, background: BackgroundTasks) -> dict[str, st
     todo: list[tuple[str, dict]] = []
     for entry in (await request.json()).get("entry", []):
         for change in entry.get("changes", []):
-            for message in change.get("value", {}).get("messages", []):
+            value = change.get("value", {})
+            for status in value.get("statuses", []):
+                # Delivery reports for messages we sent; failures carry Meta's error code and reason.
+                if status.get("status") == "failed" or status.get("errors"):
+                    logger.error("WhatsApp delivery to %s %s: %s", status.get("recipient_id"), status.get("status"), status.get("errors"))
+                else:
+                    logger.info("WhatsApp message to %s is %s", status.get("recipient_id"), status.get("status"))
+            for message in value.get("messages", []):
                 phone = str(message.get("from", ""))
                 if not phone or not _first_time(str(message.get("id", ""))):
                     continue
